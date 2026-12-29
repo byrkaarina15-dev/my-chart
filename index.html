@@ -43,7 +43,7 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
  <span id="tfs"></span><i class="sep"></i>
  <button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
- <label><input type="checkbox" id="auto"> авто</label>
+ <label><input type="checkbox" id="auto"> авто 20с</label>
  <button id="replay">⏮ Бэктест</button><button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="key">API-ключ</button>
 </header>
 <div id="msg"></div>
@@ -304,6 +304,26 @@ $("add").onclick=()=>{const s=prompt("Символ Twelve Data, например
 TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.classList.toggle("on",i===tf);b.onclick=()=>{pause();if(rp&&rp.picking)exitReplay();tf=i;save("tf",i);[...$("tfs").children].forEach((x,j)=>x.classList.toggle("on",j===i));draft=null;bars=[];series.setData([]);getData()};$("tfs").append(b," ")});
 $("key").onclick=()=>{const k=prompt("Ключ с twelvedata.com (хранится только в этом браузере)",apiKey);if(k===null)return;apiKey=k.trim();save("apikey",apiKey);getData()};
 $("reload").onclick=()=>{pause();getData(false)};
-setInterval(()=>{if($("auto").checked&&apiKey&&!drag&&!draft&&!rp)getData(false)},120000);
+/* обновление последней цены раз в 20 с: один маленький запрос, только когда вкладка на экране */
+let ticking=false;
+async function tick(){
+ if(ticking||!$("auto").checked||!apiKey||rp||drag||draft||document.hidden||!bars.length||!marketOpen(Date.now()/1000))return;
+ ticking=true;const id=reqId,[,step,interval,n]=TF[tf],s=sym;
+ try{const u="https://api.twelvedata.com/time_series?"+new URLSearchParams({symbol:s,interval,outputsize:30*n,timezone:"UTC",order:"asc",apikey:apiKey});
+  const j=await(await fetch(u)).json();
+  if(id!==reqId||rp)return;
+  if(!j.values){$("msg").textContent="Обновление: "+(j.message||"нет данных");return}
+  const fresh=group(j.values.map(v=>({t:Date.parse(v.datetime.replace(" ","T")+(v.datetime.length>10?"Z":"T00:00:00Z"))/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close}))
+   .filter(b=>Number.isFinite(b.t+b.open+b.high+b.low+b.close)&&marketOpen(b.t)).sort((a,b)=>a.t-b.t),n);
+  if(!fresh.length)return;
+  if(fresh[0].t>bars.at(-1).t+step){await getData(false);return} // большой пропуск: загружаем заново
+  for(const b of fresh){const l=bars.at(-1);if(b.t<l.t)continue;
+   if(b.t===l.t){l.high=Math.max(l.high,b.high);l.low=Math.min(l.low,b.low);l.close=b.close}
+   else if(shown(b.t)>shown(l.t))bars.push(b);else continue;
+   const x=bars.at(-1);series.update({time:shown(x.t),open:x.open,high:x.high,low:x.low,close:x.close})}
+  $("msg").textContent="";
+ }catch(e){$("msg").textContent="Обновление: "+e.message}finally{ticking=false}}
+$("auto").checked=load("auto",true);$("auto").onchange=()=>{save("auto",$("auto").checked);tick()};
+setInterval(tick,20000);document.addEventListener("visibilitychange",tick);
 applyColors();fillSymbols();setTool("cursor");open();frame();
 </script></body></html>
