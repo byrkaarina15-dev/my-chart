@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мой график</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#2a2e39;color:#d1d4dc;font:13px -apple-system,system-ui,"Trebuchet MS",sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;gap:4px}
+header,footer,nav,aside,main #wrap{background:#131722}
+header{display:flex;align-items:center;gap:2px;padding:0 8px;height:44px;flex:none;white-space:nowrap;overflow-x:auto}
+header>*,#tfs{flex:none}
+button,select,input{background:transparent;color:inherit;border:0;border-radius:4px;padding:5px 8px;font:inherit}
+button,select{cursor:pointer}button:hover,select:hover{background:#2a2e39}
+input{border:1px solid #363a45}option{background:#1e222d}
+#sym{font-weight:700;font-size:14px}
+.sep{width:1px;height:24px;background:#2a2e39;margin:0 6px}
+#tfs button.on{color:#2962ff;font-weight:600}
+#msg{color:#f0b90b;padding:2px 10px;background:#131722;flex:none}#msg:empty{display:none}
+main{flex:1;display:flex;min-height:0;gap:4px}
+nav{display:flex;flex-direction:column;align-items:center;gap:2px;width:48px;padding:6px 0;overflow-y:auto;flex:none}
+nav button{width:36px;height:34px;flex:none;padding:0;display:grid;place-items:center}
+nav button.on{color:#2962ff;background:#1c2a4d}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+nav hr{width:28px;border:0;border-top:1px solid #2a2e39;margin:4px 0;flex:none}
+#wrap{flex:1;position:relative;min-width:0;overflow:hidden}#chart{position:absolute;inset:0}
+#ov{position:absolute;left:0;top:0;z-index:5;pointer-events:none}#ov.draw{pointer-events:auto;cursor:crosshair;touch-action:none}
+#legend{position:absolute;left:10px;top:8px;z-index:4;pointer-events:none;line-height:1.6}#legend b{font-size:14px}#legend span{margin-right:6px;white-space:nowrap}
+aside{width:200px;flex:none;overflow-y:auto;padding:6px 0}
+aside h4{margin:4px 12px 8px;font-size:13px}
+aside div{display:flex;justify-content:space-between;padding:7px 12px;cursor:pointer}aside div:hover{background:#2a2e39}aside div.on{background:#1c2a4d}
+footer{display:flex;gap:6px;padding:6px 10px;flex:none;align-items:center;white-space:nowrap;overflow-x:auto}footer>*{flex:none}footer input{width:80px}
+dialog{background:#1e222d;color:#d1d4dc;border:1px solid #363a45;border-radius:8px;padding:16px;width:280px}dialog::backdrop{background:#0008}
+dialog label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+dialog input[type=color]{width:48px;height:28px;padding:2px;cursor:pointer}
+dialog menu{display:flex;justify-content:space-between;padding:0;margin:14px 0 0}#ok{background:#2962ff;color:#fff}
+@media(max-width:700px){main{flex-direction:column}nav{flex-direction:row;width:auto;overflow-x:auto;padding:4px}nav hr{width:0;height:24px;border-left:1px solid #2a2e39}aside{display:none}footer input{width:70px}}
+#wrap{touch-action:none}
+</style></head><body>
+<header>
+ <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
+ <span id="tfs"></span><i class="sep"></i>
+ <button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
+ <label><input type="checkbox" id="auto"> авто</label>
+ <button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="key">API-ключ</button>
+</header>
+<div id="msg"></div>
+<main><nav id="tools"></nav><div id="wrap"><div id="chart"></div><div id="legend"></div><canvas id="ov"></canvas></div><aside><h4>Список котировок</h4><section id="watch"></section></aside></main>
+<dialog id="dlg"><b>Настройки графика</b><div id="fields"></div>
+ <menu><button id="reset">По умолчанию</button><button id="ok">Готово</button></menu></dialog>
+<footer>
+ Депозит $<input id="dep" type="number" value="1000">
+ Риск %<input id="risk" type="number" value="1" step="0.1">
+ Контракт<input id="cs" type="number">
+ Курс валюты котировки к $<input id="rate" type="number" step="any" placeholder="авто">
+ <span id="calc">Нарисуйте «Лонг» или «Шорт»</span>
+</footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const TF=[["1м",60,"1min",1],["3м",180,"1min",3],["5м",300,"5min",1],["15м",900,"15min",1],["30м",1800,"30min",1],["45м",2700,"45min",1],["1ч",3600,"1h",1],["2ч",7200,"2h",1],["3ч",10800,"1h",3],["4ч",14400,"4h",1],["Д",86400,"1day",1],["Н",604800,"1week",1],["М",2592000,"1month",1]];
+const TOOLS=[["cursor","↖ Курсор",0],["trend","╱ Тренд",2],["line","⟷ Линия",2],["hline","― Горизонталь",1],["brush","✎ Кисть",0],["rect","▭ Прямоугольник",2],["ellipse","◯ Эллипс",2],["tri","△ Треугольник",3],["fib","≡ Фибоначчи",2],["ruler","📏 Линейка",2],["long","▲ Лонг",1],["short","▼ Шорт",1]];
+let symbols=load("symbols",["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","EUR/GBP","XAU/USD","XAG/USD","SPY","QQQ","DIA"]);
+let sym=load("sym","EUR/USD"),tf=load("tf",6),apiKey=load("apikey",""),bars=[],tool="cursor",items=[],draft=null,sel=null,drag=null,reqId=0;
+
+// ключ из личной ссылки вида ...#key=XXXX: запоминаем и убираем из адресной строки
+const linkKey=new URLSearchParams(location.hash.slice(1)).get("key");
+if(linkKey){apiKey=linkKey.trim();save("apikey",apiKey);history.replaceState(null,"",location.pathname+location.search)}
+const chart=LightweightCharts.createChart($("chart"),{autoSize:true,layout:{background:{color:"#131722"},textColor:"#d1d4dc"},grid:{vertLines:{color:"#1e222d"},horzLines:{color:"#1e222d"}},crosshair:{mode:0},timeScale:{timeVisible:true,rightOffset:10}});
+const series=chart.addCandlestickSeries({});
+const decimals=p=>p>500?2:p>20?3:5;
+
+/* ---------- данные ---------- */
+function demo(){const step=TF[tf][1],now=Math.floor(Date.now()/1000/step)*step;let p=sym.startsWith("XAU")?2500:sym.includes("JPY")?150:1.1,s=7,out=[];
+ const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let i=500;i>0;i--){const o=p,c=o*(1+(r()-.5)*.003);out.push({t:now-i*step,open:o,close:c,high:Math.max(o,c)*(1+r()*.001),low:Math.min(o,c)*(1-r()*.001)});p=c}return out}
+function group(a,n){if(n===1)return a;const step=TF[tf][1],out=[];for(const b of a){const t=Math.floor(b.t/step)*step,l=out[out.length-1];
+ if(l&&l.t===t){l.high=Math.max(l.high,b.high);l.low=Math.min(l.low,b.low);l.close=b.close}else out.push({...b,t})}return out}
+const shown=t=>TF[tf][1]>=86400?t:t-new Date(t*1000).getTimezoneOffset()*60;
+/* форекс и металлы закрыты с пт 17:00 до вс 17:00 по Нью-Йорку, а также на Рождество и Новый год */
+const nyFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",hourCycle:"h23"});
+function marketOpen(t){const step=TF[tf][1];if(!sym.includes("/")||/^(BTC|ETH)/.test(sym)||step>86400)return true;
+ let d;if(step===86400)d=new Date(t*1000);
+ else{const p=Object.fromEntries(nyFmt.formatToParts(t*1000).map(x=>[x.type,+x.value]));d=new Date(Date.UTC(p.year,p.month-1,p.day,p.hour+7))} // торговый день начинается в 17:00
+ const w=d.getUTCDay(),md=(d.getUTCMonth()+1)*100+d.getUTCDate();return w!==0&&w!==6&&md!==1225&&md!==101}
+async function getData(fit=true){
+ const id=++reqId,[, ,interval,n]=TF[tf];let data,msg="";
+ if(!apiKey){data=demo();msg="ДЕМО: цены вымышленные. Нажмите «API-ключ»."}
+ else try{
+  $("msg").textContent="Загрузка…";
+  const u="https://api.twelvedata.com/time_series?"+new URLSearchParams({symbol:sym,interval,outputsize:5000,timezone:"UTC",order:"asc",apikey:apiKey});
+  const j=await(await fetch(u)).json();
+  if(!j.values)throw new Error(j.message||"нет данных");
+  data=group([...new Map(j.values.map(v=>({t:Date.parse(v.datetime.replace(" ","T")+(v.datetime.length>10?"Z":"T00:00:00Z"))/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close})).filter(b=>Number.isFinite(b.t+b.open+b.high+b.low+b.close)).map(b=>[b.t,b])).values()].filter(b=>marketOpen(b.t)).sort((a,b)=>a.t-b.t),n);
+ }catch(e){if(id!==reqId)return;data=[];msg="Ошибка: "+e.message}
+ if(id!==reqId)return;
+ // при переходе на зимнее время один местный час повторяется: убираем дубль
+ bars=data.filter((b,i)=>!i||shown(b.t)>shown(data[i-1].t));$("msg").textContent=msg;
+ if(bars.length){const d=decimals(bars.at(-1).close);series.applyOptions({priceFormat:{type:"price",precision:d,minMove:10**-d}})}
+ series.setData(bars.map(b=>({time:shown(b.t),open:b.open,high:b.high,low:b.low,close:b.close})));
+ if(fit&&bars.length){chart.priceScale("right").applyOptions({autoScale:true});chart.timeScale().setVisibleLogicalRange({from:bars.length-150,to:bars.length+15})}
+}
+
+/* ---------- координаты: время <-> номер свечи ---------- */
+function toLogical(t){const n=bars.length,s=TF[tf][1];if(t>=bars[n-1].t)return n-1+(t-bars[n-1].t)/s;if(t<=bars[0].t)return (t-bars[0].t)/s;
+ let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;bars[m].t<=t?a=m:b=m}return a+(t-bars[a].t)/(bars[b].t-bars[a].t)}
+function toTime(l){const n=bars.length,s=TF[tf][1];if(l>=n-1)return bars[n-1].t+(l-n+1)*s;if(l<=0)return bars[0].t+l*s;const i=Math.floor(l);return bars[i].t+(l-i)*(bars[i+1].t-bars[i].t)}
+function axis(){const ts=chart.timeScale(),a=ts.logicalToCoordinate(0),b=ts.logicalToCoordinate(100);return{a,k:(b-a)/100}}
+const X=t=>{const{a,k}=axis();return a+toLogical(t)*k},Y=p=>series.priceToCoordinate(p);
+const XY=p=>({x:X(p.t),y:Y(p.p)});
+function point(e){const r=$("ov").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,{a,k}=axis();return{x,y,t:toTime((x-a)/k),p:series.coordinateToPrice(y)}}
+
+/* ---------- инструменты ---------- */
+const storeKey=()=>"draw:"+sym;
+const persist=()=>save(storeKey(),items);
+function setTool(t){tool=t;draft=null;sel=null;$("ov").classList.toggle("draw",t!=="cursor");$("tools").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
+const ICON={cursor:"M12 3v7M12 14v7M3 12h7M14 12h7",trend:"M5 19L19 5M3 21a2 2 0 102-2M19 5a2 2 0 102-2",line:"M2 17L22 7M8 14h.01M16 10h.01",hline:"M2 12h20M12 12h.01",brush:"M4 20c4 0 3-4 6-5l9-11-3-2-8 11c-4 1-1 5-4 7z",rect:"M4 6h16v12H4z",ellipse:"M3 12a9 7 0 1018 0a9 7 0 10-18 0",tri:"M12 4l9 16H3z",fib:"M3 4h18M3 9h18M3 14h18M3 20h18",ruler:"M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2",long:"M3 4h18v16H3zM3 13h18M12 11V6M9 8l3-3 3 3",short:"M3 4h18v16H3zM3 11h18M12 13v5M9 16l3 3 3-3",del:"M9 6h11v12H9l-6-6zM12 9l5 6M17 9l-5 6",clear:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"};
+const icon=(b,t,name)=>{b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${ICON[t]}"/></svg>`;b.title=name.replace(/^\S+ /,"")};
+for(const[t,name]of TOOLS){const b=document.createElement("button");icon(b,t,name);b.dataset.t=t;b.onclick=()=>setTool(t);$("tools").append(b)}
+for(const[name,fn]of[["⌫ Удалить",()=>{items=items.filter(i=>i!==sel);sel=null;persist()}],["🗑 Очистить всё",()=>{if(confirm("Удалить все рисунки на "+sym+"?")){items=[];sel=null;persist()}}]]){const b=document.createElement("button");icon(b,name[0]==="⌫"?"del":"clear",name);b.onclick=fn;$("tools").append(b)}
+for(const i of [1,12])$("tools").children[i].before(document.createElement("hr"));
+
+function makePosition(type,a){const i=Math.max(0,Math.round(toLogical(a.t))),last=bars.slice(Math.max(0,i-14),i+1);
+ const atr=(last.length?last.reduce((s,b)=>s+b.high-b.low,0)/last.length:a.p*.002)*1.5,d=type==="long"?1:-1;
+ return{type,pts:[{t:a.t,p:a.p},{t:a.t,p:a.p-d*atr},{t:a.t,p:a.p+d*atr*2},{t:a.t+TF[tf][1]*25,p:a.p}]}} // вход, стоп, тейк, правый край
+
+$("ov").addEventListener("pointerdown",e=>{
+ if(!bars.length||tool==="cursor")return;const a=point(e),pt={t:a.t,p:a.p};$("ov").setPointerCapture(e.pointerId);
+ if(tool==="brush"){draft={type:"brush",pts:[pt]};return}
+ if(tool==="long"||tool==="short"){const it=makePosition(tool,a);items.push(it);persist();setTool("cursor");sel=it;return}
+ const need=TOOLS.find(x=>x[0]===tool)[2];
+ if(need===1){const it={type:tool,pts:[pt]};items.push(it);persist();setTool("cursor");sel=it;return}
+ if(!draft)draft={type:tool,pts:[pt,{...pt}]};
+ else{draft.pts[draft.pts.length-1]=pt;
+  if(draft.pts.length<need)draft.pts.push({...pt});else{const it=draft;items.push(it);persist();setTool("cursor");sel=it}}
+});
+$("ov").addEventListener("pointermove",e=>{if(!draft)return;const a=point(e),pt={t:a.t,p:a.p};
+ if(draft.type==="brush")draft.pts.push(pt);else draft.pts[draft.pts.length-1]=pt});
+$("ov").addEventListener("pointerup",()=>{if(draft?.type==="brush"){items.push(draft);draft=null;persist()}});
+
+const segDist=(p,a,b,inf)=>{const dx=b.x-a.x,dy=b.y-a.y;let u=((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1);if(!inf)u=Math.max(0,Math.min(1,u));return Math.hypot(p.x-a.x-u*dx,p.y-a.y-u*dy)};
+const inBox=(m,x1,y1,x2,y2)=>m.x>=Math.min(x1,x2)-5&&m.x<=Math.max(x1,x2)+5&&m.y>=Math.min(y1,y2)-5&&m.y<=Math.max(y1,y2)+5;
+function handles(it){const q=it.pts.map(XY);if(it.type==="brush")return[];
+ if(it.type==="long"||it.type==="short")return[q[0],q[1],q[2],{x:q[3].x,y:q[0].y}];return q}
+function hit(it,m){const q=it.pts.map(XY),[a,b]=q;
+ switch(it.type){
+  case"hline":return Math.abs(m.y-a.y)<7;
+  case"trend":case"ruler":return segDist(m,a,b)<7;
+  case"line":return segDist(m,a,b,true)<7;
+  case"brush":case"tri":return q.some((p,i)=>i&&segDist(m,q[i-1],p)<7)||(it.type==="tri"&&segDist(m,q[2],q[0])<7);
+  case"long":case"short":return inBox(m,a.x,q[1].y,q[3].x,q[2].y);
+  default:return inBox(m,a.x,a.y,b.x,b.y)}}
+const lock=v=>chart.applyOptions({handleScroll:!v,handleScale:!v});
+$("wrap").addEventListener("pointerdown",e=>{
+ if(tool!=="cursor"||!bars.length)return;const m=point(e);let h=-1;
+ if(sel)h=handles(sel).findIndex(p=>Math.hypot(p.x-m.x,p.y-m.y)<(e.pointerType==="touch"?22:10));
+ if(h<0)sel=[...items].reverse().find(it=>hit(it,m))||null;
+ if(sel){drag={h,m,orig:structuredClone(sel.pts),l:sel.pts.map(p=>toLogical(p.t))};lock(true)}
+},true);
+addEventListener("pointermove",e=>{if(!drag)return;const c=point(e),isPos=sel.type==="long"||sel.type==="short";
+ if(drag.h>=0){if(isPos&&drag.h===3)sel.pts[3].t=Math.max(c.t,sel.pts[0].t+TF[tf][1]);
+  else if(isPos&&drag.h>0)sel.pts[drag.h].p=c.p;
+  else if(isPos){sel.pts[0].p=c.p;sel.pts[0].t=c.t}
+  else sel.pts[drag.h]={t:c.t,p:c.p}}
+ else{const{a,k}=axis(),dl=(c.x-drag.m.x)/k,dp=c.p-drag.m.p;sel.pts=drag.orig.map((p,i)=>({t:toTime(drag.l[i]+dl),p:p.p+dp}))}});
+addEventListener("pointerup",()=>{if(drag){drag=null;lock(false);persist()}});
+addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;
+ if(e.key==="Escape")setTool("cursor");
+ if((e.key==="Delete"||e.key==="Backspace")&&sel){items=items.filter(i=>i!==sel);sel=null;persist()}});
+
+/* ---------- расчёт лота ---------- */
+const contract=s=>s.startsWith("XAU")?100:s.startsWith("XAG")?5000:s.includes("/")?100000:1;
+function calc(it){const[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
+ const rate=+$("rate").value||(!quote||quote==="USD"?1:base==="USD"?1/e:0);
+ const sd=Math.abs(e-sl),td=Math.abs(tp-e),rr=td/sd;
+ if((it.type==="long")!==(sl<e)||(it.type==="long")!==(tp>e))return{rr,text:"Проверьте: стоп или тейк не с той стороны от входа"};
+ if(!rate)return{rr,text:"Укажите курс: сколько $ стоит 1 "+quote};
+ const risk=$("dep").value*$("risk").value/100,cs=+$("cs").value||contract(sym),lot=Math.floor(risk/(sd*cs*rate)*100)/100;
+ const loss=lot*sd*cs*rate,gain=lot*td*cs*rate,d=decimals(e);
+ return{rr,text:`Вход ${e.toFixed(d)} · Стоп ${sl.toFixed(d)} · Тейк ${tp.toFixed(d)} · ${quote?"Лот":"Кол-во"} ${lot.toFixed(2)} · −$${loss.toFixed(2)} / +$${gain.toFixed(2)} · R:R ${rr.toFixed(2)}`}}
+
+/* ---------- отрисовка ---------- */
+const ctx=$("ov").getContext("2d");
+function seg(a,b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+function label(t,x,y){ctx.fillStyle="#d1d4dc";ctx.fillText(t,x,y)}
+function paint(it){const q=it.pts.map(XY),[a,b,c]=q;ctx.strokeStyle="#4c8dff";ctx.lineWidth=it===sel?2.5:1.5;ctx.fillStyle="rgba(41,98,255,.15)";
+ switch(it.type){
+  case"trend":seg(a,b);break;
+  case"line":{const dx=b.x-a.x,dy=b.y-a.y,k=1e4/(Math.hypot(dx,dy)||1);seg({x:a.x-dx*k,y:a.y-dy*k},{x:a.x+dx*k,y:a.y+dy*k});break}
+  case"hline":seg({x:0,y:a.y},{x:1e4,y:a.y});label(it.pts[0].p.toFixed(decimals(it.pts[0].p)),6,a.y-4);break;
+  case"brush":ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();break;
+  case"rect":ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);break;
+  case"ellipse":ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,7);ctx.fill();ctx.stroke();break;
+  case"tri":ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.stroke();break;
+  case"fib":for(const r of[0,.236,.382,.5,.618,.786,1,1.618]){const p=it.pts[1].p+(it.pts[0].p-it.pts[1].p)*r,y=Y(p);seg({x:a.x,y},{x:b.x,y});label(`${r}  (${p.toFixed(decimals(p))})`,Math.min(a.x,b.x)+4,y-3)}ctx.setLineDash([4,4]);seg(a,b);ctx.setLineDash([]);break;
+  case"ruler":{const d=it.pts[1].p-it.pts[0].p;ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);seg(a,b);
+   const pip=sym.includes("JPY")?.01:sym.includes("/")&&!sym.startsWith("X")?.0001:0;
+   label(`${d.toFixed(decimals(it.pts[0].p))} (${(d/it.pts[0].p*100).toFixed(2)}%)${pip?"  "+(d/pip).toFixed(1)+" п.":""}  ${Math.round(toLogical(it.pts[1].t)-toLogical(it.pts[0].t))} св.`,b.x+6,b.y);break}
+  case"long":case"short":{const w=q[3].x-a.x;ctx.fillStyle="rgba(38,166,154,.25)";ctx.fillRect(a.x,a.y,w,c.y-a.y);ctx.fillStyle="rgba(239,83,80,.25)";ctx.fillRect(a.x,a.y,w,b.y-a.y);
+   ctx.strokeStyle="#d1d4dc";seg(a,{x:q[3].x,y:a.y});label(`${it.type==="long"?"Лонг":"Шорт"}  R:R ${calc(it).rr.toFixed(2)}`,a.x+4,a.y-4);break}
+ }
+ if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}}
+let lastCalc="";
+function frame(){const cv=$("ov"),w=chart.timeScale().width(),h=$("wrap").clientHeight-chart.timeScale().height(),r=devicePixelRatio||1;
+ if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=w*r;cv.height=h*r;cv.style.width=w+"px";cv.style.height=h+"px"}
+ ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,w,h);ctx.font="12px system-ui";
+ if(bars.length){items.forEach(paint);if(draft){if(draft.type==="tri"&&draft.pts.length<3){ctx.strokeStyle="#4c8dff";seg(XY(draft.pts[0]),XY(draft.pts[1]))}else paint(draft)}}
+ const pos=sel&&/long|short/.test(sel.type)?sel:[...items].reverse().find(i=>/long|short/.test(i.type));
+ const text=pos&&bars.length?calc(pos).text:"Нарисуйте «Лонг» или «Шорт»";if(text!==lastCalc)$("calc").textContent=lastCalc=text;
+ legend();requestAnimationFrame(frame)}
+
+/* ---------- цвета ---------- */
+const DEF={up:"#089981",down:"#f23645",borderUp:"#089981",borderDown:"#f23645",wickUp:"#089981",wickDown:"#f23645",bg:"#131722",grid:"#1f2330"};
+const NAMES={up:"Растущая свеча",down:"Падающая свеча",borderUp:"Обводка растущей",borderDown:"Обводка падающей",wickUp:"Фитиль растущей",wickDown:"Фитиль падающей",bg:"Фон графика",grid:"Сетка"};
+let colors={...DEF,...load("colors",{})};
+const light=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*299+(n>>8&255)*587+(n&255)*114)/1000>140};
+function applyColors(){const c=colors,text=light(c.bg)?"#131722":"#d1d4dc";
+ chart.applyOptions({layout:{background:{color:c.bg},textColor:text},grid:{vertLines:{color:c.grid},horzLines:{color:c.grid}}});
+ series.applyOptions({upColor:c.up,downColor:c.down,borderVisible:true,borderUpColor:c.borderUp,borderDownColor:c.borderDown,wickUpColor:c.wickUp,wickDownColor:c.wickDown});
+ $("wrap").style.background=c.bg;$("wrap").style.color=text}
+for(const k in DEF){const l=document.createElement("label"),i=document.createElement("input");i.type="color";i.id="c_"+k;i.value=colors[k];
+ i.oninput=()=>{colors[k]=i.value;save("colors",colors);applyColors()};l.append(NAMES[k],i);$("fields").append(l)}
+$("cfg").onclick=()=>$("dlg").showModal();$("ok").onclick=()=>$("dlg").close();
+$("reset").onclick=()=>{colors={...DEF};save("colors",colors);for(const k in DEF)$("c_"+k).value=DEF[k];applyColors()};
+
+/* ---------- легенда, список, снимок ---------- */
+let hover=null,lastLegend="";
+chart.subscribeCrosshairMove(p=>{hover=p.seriesData?.get(series)||null});
+function legend(){const b=hover||bars.at(-1);let h=`<b>${sym.replace(/[<>&]/g,"")} · ${TF[tf][0]}</b><br>`;
+ if(b){const d=decimals(b.close),ch=b.close-b.open,col=ch<0?colors.down:colors.up;
+  h+=[["O",b.open],["H",b.high],["L",b.low],["C",b.close]].map(([n,v])=>`<span>${n} <i style="color:${col};font-style:normal">${v.toFixed(d)}</i></span>`).join("")+`<span style="color:${col}">${ch>0?"+":""}${ch.toFixed(d)} (${(ch/b.open*100).toFixed(2)}%)</span>`}
+ if(h!==lastLegend)$("legend").innerHTML=lastLegend=h}
+function watch(){$("watch").replaceChildren(...symbols.map(x=>{const d=document.createElement("div");d.textContent=x;d.className=x===sym?"on":"";d.onclick=()=>{$("sym").value=x;$("sym").onchange({target:$("sym")})};return d}))}
+$("shot").onclick=()=>{const a=chart.takeScreenshot(),c=document.createElement("canvas");c.width=a.width;c.height=a.height;const g=c.getContext("2d");g.drawImage(a,0,0);const o=$("ov");g.drawImage(o,0,0,o.width,o.height,0,0,parseFloat(o.style.width)*a.width/$("chart").clientWidth,parseFloat(o.style.height)*a.height/$("chart").clientHeight);
+ const l=document.createElement("a");l.download=sym.replace("/","")+" "+TF[tf][0]+".png";l.href=c.toDataURL();l.click()};
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+
+/* ---------- панель ---------- */
+function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
+function open(){watch();items=load(storeKey(),[]);sel=draft=null;$("cs").value=contract(sym);$("rate").value="";bars=[];series.setData([]);getData()}
+$("sym").onchange=e=>{sym=e.target.value;save("sym",sym);open()};
+$("add").onclick=()=>{const s=prompt("Символ Twelve Data, например EUR/JPY")?.trim().toUpperCase();if(!s)return;if(!symbols.includes(s))symbols.push(s);sym=s;save("symbols",symbols);save("sym",sym);fillSymbols();open()};
+TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.classList.toggle("on",i===tf);b.onclick=()=>{tf=i;save("tf",i);[...$("tfs").children].forEach((x,j)=>x.classList.toggle("on",j===i));draft=null;bars=[];series.setData([]);getData()};$("tfs").append(b," ")});
+$("key").onclick=()=>{const k=prompt("Ключ с twelvedata.com (хранится только в этом браузере)",apiKey);if(k===null)return;apiKey=k.trim();save("apikey",apiKey);getData()};
+$("reload").onclick=()=>getData(false);
+setInterval(()=>{if($("auto").checked&&apiKey&&!drag&&!draft)getData(false)},120000);
+applyColors();fillSymbols();setTool("cursor");open();frame();
+</script></body></html>
