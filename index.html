@@ -305,9 +305,11 @@ TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=n
 $("key").onclick=()=>{const k=prompt("Ключ с twelvedata.com (хранится только в этом браузере)",apiKey);if(k===null)return;apiKey=k.trim();save("apikey",apiKey);getData()};
 $("reload").onclick=()=>{pause();getData(false)};
 /* обновление последней цены раз в 20 с: один маленький запрос, только когда вкладка на экране */
-let ticking=false;
+let ticking=false,lastActive=Date.now(),idle=false;
+const IDLE=3*60*1000; // без движения мыши, касаний и клавиш столько миллисекунд обновление встаёт
 async function tick(){
  if(ticking||!$("auto").checked||!apiKey||rp||drag||draft||document.hidden||!bars.length||!marketOpen(Date.now()/1000))return;
+ if(Date.now()-lastActive>IDLE){idle=true;$("msg").textContent="Пауза обновления: пошевелите мышкой или коснитесь экрана.";return}
  ticking=true;const id=reqId,[,step,interval,n]=TF[tf],s=sym;
  try{const u="https://api.twelvedata.com/time_series?"+new URLSearchParams({symbol:s,interval,outputsize:30*n,timezone:"UTC",order:"asc",apikey:apiKey});
   const j=await(await fetch(u)).json();
@@ -324,6 +326,8 @@ async function tick(){
   $("msg").textContent="";
  }catch(e){$("msg").textContent="Обновление: "+e.message}finally{ticking=false}}
 $("auto").checked=load("auto",true);$("auto").onchange=()=>{save("auto",$("auto").checked);tick()};
-setInterval(tick,20000);document.addEventListener("visibilitychange",tick);
+setInterval(tick,20000);
+function active(){lastActive=Date.now();if(idle){idle=false;$("msg").textContent="";tick()}}
+for(const ev of["pointermove","pointerdown","keydown","wheel","touchstart"])addEventListener(ev,active,{capture:true,passive:true});document.addEventListener("visibilitychange",tick);
 applyColors();fillSymbols();setTool("cursor");open();frame();
 </script></body></html>
