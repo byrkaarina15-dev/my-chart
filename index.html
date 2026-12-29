@@ -34,18 +34,26 @@ dialog input[type=color]{width:48px;height:28px;padding:2px;cursor:pointer}
 dialog menu{display:flex;justify-content:space-between;padding:0;margin:14px 0 0}#ok{background:#2962ff;color:#fff}
 @media(max-width:700px){main{flex-direction:column}nav{flex-direction:row;width:auto;overflow-x:auto;padding:4px}nav hr{width:0;height:24px;border-left:1px solid #2a2e39}aside{display:none}footer input{width:70px}}
 #wrap{touch-action:none}
+#rbar{display:flex;gap:6px;align-items:center;padding:4px 8px;background:#131722;white-space:nowrap;overflow-x:auto;flex:none}#rbar[hidden]{display:none}#rbar>*{flex:none}
+#rbuy{background:#089981;color:#fff}#rsell{background:#f23645;color:#fff}
+#logdlg{width:min(640px,96vw)}#logbody{max-height:50vh;overflow:auto;margin-top:8px}#logbody table{width:100%;border-collapse:collapse;font-size:12px}#logbody td,#logbody th{padding:4px;border-bottom:1px solid #363a45;text-align:right;white-space:nowrap}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
  <span id="tfs"></span><i class="sep"></i>
  <button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
  <label><input type="checkbox" id="auto"> авто</label>
- <button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="key">API-ключ</button>
+ <button id="replay">⏮ Бэктест</button><button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="key">API-ключ</button>
 </header>
 <div id="msg"></div>
+<div id="rbar" hidden><b id="rtime"></b><button id="rplay">▶ Пуск</button><button id="rstep" title="Следующая свеча (→)">⏭ Свеча</button>
+ <select id="rspeed"><option value="1000">1 св/с</option><option value="500">2 св/с</option><option value="200">5 св/с</option><option value="100">10 св/с</option></select>
+ <button id="rbuy">Купить</button><button id="rsell">Продать</button><button id="rclose">Закрыть сделки</button>
+ <span id="rstats"></span><button id="rlog">Журнал</button><button id="rexit">✕ Выйти</button></div>
 <main><nav id="tools"></nav><div id="wrap"><div id="chart"></div><div id="legend"></div><canvas id="ov"></canvas></div><aside><h4>Список котировок</h4><section id="watch"></section></aside></main>
 <dialog id="dlg"><b>Настройки графика</b><div id="fields"></div>
  <menu><button id="reset">По умолчанию</button><button id="ok">Готово</button></menu></dialog>
+<dialog id="logdlg"><b>Сделки бэктеста</b><div id="logbody"></div><menu><button id="logclear">Очистить</button><button id="logcsv">Скачать CSV</button><button id="logok">Закрыть</button></menu></dialog>
 <footer>
  Депозит $<input id="dep" type="number" value="1000">
  Риск %<input id="risk" type="number" value="1" step="0.1">
@@ -61,7 +69,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const TF=[["1м",60,"1min",1],["3м",180,"1min",3],["5м",300,"5min",1],["15м",900,"15min",1],["30м",1800,"30min",1],["45м",2700,"45min",1],["1ч",3600,"1h",1],["2ч",7200,"2h",1],["3ч",10800,"1h",3],["4ч",14400,"4h",1],["Д",86400,"1day",1],["Н",604800,"1week",1],["М",2592000,"1month",1]];
 const TOOLS=[["cursor","↖ Курсор",0],["trend","╱ Тренд",2],["line","⟷ Линия",2],["hline","― Горизонталь",1],["brush","✎ Кисть",0],["rect","▭ Прямоугольник",2],["ellipse","◯ Эллипс",2],["tri","△ Треугольник",3],["fib","≡ Фибоначчи",2],["ruler","📏 Линейка",2],["long","▲ Лонг",1],["short","▼ Шорт",1]];
 let symbols=load("symbols",["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","EUR/GBP","XAU/USD","XAG/USD","SPY","QQQ","DIA"]);
-let sym=load("sym","EUR/USD"),tf=load("tf",6),apiKey=load("apikey",""),bars=[],tool="cursor",items=[],draft=null,sel=null,drag=null,reqId=0;
+let sym=load("sym","EUR/USD"),tf=load("tf",6),apiKey=load("apikey",""),bars=[],tool="cursor",items=[],draft=null,sel=null,drag=null,reqId=0,full=[],rp=null,log=load("btlog",[]);
 
 // ключ из личной ссылки вида ...#key=XXXX: запоминаем и убираем из адресной строки
 const linkKey=new URLSearchParams(location.hash.slice(1)).get("key");
@@ -95,7 +103,10 @@ async function getData(fit=true){
  }catch(e){if(id!==reqId)return;data=[];msg="Ошибка: "+e.message}
  if(id!==reqId)return;
  // при переходе на зимнее время один местный час повторяется: убираем дубль
- bars=data.filter((b,i)=>!i||shown(b.t)>shown(data[i-1].t));$("msg").textContent=msg;
+ full=data.filter((b,i)=>!i||shown(b.t)>shown(data[i-1].t));
+ bars=rp&&rp.end?full.filter(b=>b.t+TF[tf][1]<=rp.end):full;
+ if(rp&&rp.end&&full.length&&!bars.length)msg="На этом таймфрейме нет такой старой истории. Выберите крупнее.";
+ $("msg").textContent=msg;
  if(bars.length){const d=decimals(bars.at(-1).close);series.applyOptions({priceFormat:{type:"price",precision:d,minMove:10**-d}})}
  series.setData(bars.map(b=>({time:shown(b.t),open:b.open,high:b.high,low:b.low,close:b.close})));
  if(fit&&bars.length){chart.priceScale("right").applyOptions({autoScale:true});chart.timeScale().setVisibleLogicalRange({from:bars.length-150,to:bars.length+15})}
@@ -112,7 +123,7 @@ function point(e){const r=$("ov").getBoundingClientRect(),x=e.clientX-r.left,y=e
 
 /* ---------- инструменты ---------- */
 const storeKey=()=>"draw:"+sym;
-const persist=()=>save(storeKey(),items);
+const persist=()=>save(storeKey(),items.filter(i=>!i.bt));
 function setTool(t){tool=t;draft=null;sel=null;$("ov").classList.toggle("draw",t!=="cursor");$("tools").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
 const ICON={cursor:"M12 3v7M12 14v7M3 12h7M14 12h7",trend:"M5 19L19 5M3 21a2 2 0 102-2M19 5a2 2 0 102-2",line:"M2 17L22 7M8 14h.01M16 10h.01",hline:"M2 12h20M12 12h.01",brush:"M4 20c4 0 3-4 6-5l9-11-3-2-8 11c-4 1-1 5-4 7z",rect:"M4 6h16v12H4z",ellipse:"M3 12a9 7 0 1018 0a9 7 0 10-18 0",tri:"M12 4l9 16H3z",fib:"M3 4h18M3 9h18M3 14h18M3 20h18",ruler:"M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2",long:"M3 4h18v16H3zM3 13h18M12 11V6M9 8l3-3 3 3",short:"M3 4h18v16H3zM3 11h18M12 13v5M9 16l3 3 3-3",del:"M9 6h11v12H9l-6-6zM12 9l5 6M17 9l-5 6",clear:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"};
 const icon=(b,t,name)=>{b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${ICON[t]}"/></svg>`;b.title=name.replace(/^\S+ /,"")};
@@ -125,9 +136,10 @@ function makePosition(type,a){const i=Math.max(0,Math.round(toLogical(a.t))),las
  return{type,pts:[{t:a.t,p:a.p},{t:a.t,p:a.p-d*atr},{t:a.t,p:a.p+d*atr*2},{t:a.t+TF[tf][1]*25,p:a.p}]}} // вход, стоп, тейк, правый край
 
 $("ov").addEventListener("pointerdown",e=>{
+ if(rp&&rp.picking){if(bars.length)startAt(Math.round(toLogical(point(e).t)));return}
  if(!bars.length||tool==="cursor")return;const a=point(e),pt={t:a.t,p:a.p};$("ov").setPointerCapture(e.pointerId);
  if(tool==="brush"){draft={type:"brush",pts:[pt]};return}
- if(tool==="long"||tool==="short"){const it=makePosition(tool,a);items.push(it);persist();setTool("cursor");sel=it;return}
+ if(tool==="long"||tool==="short"){const it=makePosition(tool,a);if(rp)arm(it);items.push(it);persist();setTool("cursor");sel=it;return}
  const need=TOOLS.find(x=>x[0]===tool)[2];
  if(need===1){const it={type:tool,pts:[pt]};items.push(it);persist();setTool("cursor");sel=it;return}
  if(!draft)draft={type:tool,pts:[pt,{...pt}]};
@@ -152,7 +164,7 @@ function hit(it,m){const q=it.pts.map(XY),[a,b]=q;
   default:return inBox(m,a.x,a.y,b.x,b.y)}}
 const lock=v=>chart.applyOptions({handleScroll:!v,handleScale:!v});
 $("wrap").addEventListener("pointerdown",e=>{
- if(tool!=="cursor"||!bars.length)return;const m=point(e);let h=-1;
+ if(tool!=="cursor"||!bars.length||(rp&&rp.picking))return;const m=point(e);let h=-1;
  if(sel)h=handles(sel).findIndex(p=>Math.hypot(p.x-m.x,p.y-m.y)<(e.pointerType==="touch"?22:10));
  if(h<0)sel=[...items].reverse().find(it=>hit(it,m))||null;
  if(sel){drag={h,m,orig:structuredClone(sel.pts),l:sel.pts.map(p=>toLogical(p.t))};lock(true)}
@@ -197,7 +209,7 @@ function paint(it){const q=it.pts.map(XY),[a,b,c]=q;ctx.strokeStyle="#4c8dff";ct
    const pip=sym.includes("JPY")?.01:sym.includes("/")&&!sym.startsWith("X")?.0001:0;
    label(`${d.toFixed(decimals(it.pts[0].p))} (${(d/it.pts[0].p*100).toFixed(2)}%)${pip?"  "+(d/pip).toFixed(1)+" п.":""}  ${Math.round(toLogical(it.pts[1].t)-toLogical(it.pts[0].t))} св.`,b.x+6,b.y);break}
   case"long":case"short":{const w=q[3].x-a.x;ctx.fillStyle="rgba(38,166,154,.25)";ctx.fillRect(a.x,a.y,w,c.y-a.y);ctx.fillStyle="rgba(239,83,80,.25)";ctx.fillRect(a.x,a.y,w,b.y-a.y);
-   ctx.strokeStyle="#d1d4dc";seg(a,{x:q[3].x,y:a.y});label(`${it.type==="long"?"Лонг":"Шорт"}  R:R ${calc(it).rr.toFixed(2)}`,a.x+4,a.y-4);break}
+   ctx.strokeStyle="#d1d4dc";seg(a,{x:q[3].x,y:a.y});label(`${it.type==="long"?"Лонг":"Шорт"}  R:R ${calc(it).rr.toFixed(2)}`, a.x+4,a.y-4);if(it.bt)label(STATE[it.bt.state],a.x+4,a.y+14);break}
  }
  if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}}
 let lastCalc="";
@@ -235,14 +247,62 @@ $("shot").onclick=()=>{const a=chart.takeScreenshot(),c=document.createElement("
  const l=document.createElement("a");l.download=sym.replace("/","")+" "+TF[tf][0]+".png";l.href=c.toDataURL();l.click()};
 $("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 
+/* ---------- бэктест ---------- */
+const STATE={wait:"ждёт входа",open:"открыта",win:"тейк ✔",loss:"стоп ✖",closed:"закрыта вручную"};
+const riskMoney=()=>$("dep").value*$("risk").value/100;
+const fmtTime=t=>new Date(t*1000).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"});
+function redraw(){series.setData(bars.map(b=>({time:shown(b.t),open:b.open,high:b.high,low:b.low,close:b.close})))}
+function arm(it){const e=it.pts[0],last=bars.at(-1);
+ const market=Math.abs(e.p-last.close)<=(last.high-last.low)*.15;if(market)e.p=last.close;
+ it.bt={state:market?"open":"wait",seen:rp.end,opened:rp.end,entry:e.p,risk:Math.abs(e.p-it.pts[1].p)};e.t=last.t;it.pts[3].t=last.t+TF[tf][1]*25}
+function finish(it,state,price,time){const b=it.bt,d=it.type==="long"?1:-1,r=b.risk?(price-b.entry)*d/b.risk:0;b.state=state;
+ log.push({sym,tf:TF[tf][0],side:d>0?"Лонг":"Шорт",opened:b.opened,closed:time,entry:b.entry,exit:price,r:+r.toFixed(2),money:+(r*riskMoney()).toFixed(2)});save("btlog",log);it.pts[3].t=time;stats()}
+function check(bar){const end=bar.t+TF[tf][1];
+ for(const it of items){const b=it.bt;if(!b||(b.state!=="wait"&&b.state!=="open")||bar.t<b.seen)continue;b.seen=end;
+  const long=it.type==="long",sl=it.pts[1].p,tp=it.pts[2].p;let filledNow=false;
+  if(b.state==="wait"){const e=it.pts[0].p;if(bar.low>e||bar.high<e)continue;b.state="open";b.entry=e;b.risk=Math.abs(e-sl);b.opened=end;filledNow=true}
+  it.pts[3].t=Math.max(it.pts[3].t,bar.t);
+  // если свеча задела и стоп, и тейк, считаем стоп: порядок внутри свечи неизвестен
+  if(long?bar.low<=sl:bar.high>=sl){const gap=!filledNow&&(long?bar.open<sl:bar.open>sl);finish(it,(sl-b.entry)*(long?1:-1)>0?"win":"loss",gap?bar.open:sl,end)}
+  else if(!filledNow&&(long?bar.high>=tp:bar.low<=tp))finish(it,"win",tp,end)}}
+function step(){if(!rp||rp.picking)return false;const s=TF[tf][1],next=full.find(b=>b.t+s>rp.end);
+ if(!next){pause();$("msg").textContent="История закончилась.";return false}
+ rp.end=next.t+s;const last=bars.at(-1);if(last&&last.t===next.t)return true;bars.push(next);
+ series.update({time:shown(next.t),open:next.open,high:next.high,low:next.low,close:next.close});check(next);clock();return true}
+function clock(){$("rtime").textContent=rp.picking?"Кликните по свече, с которой начать":fmtTime(rp.end)}
+function stats(){const n=log.length,w=log.filter(x=>x.r>0),sum=a=>a.reduce((s,x)=>s+x.r,0),gain=sum(w),loss=-sum(log.filter(x=>x.r<0));
+ let eq=0,peak=0,dd=0;for(const x of log){eq+=x.r;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq)}
+ $("rstats").textContent=n?`Сделок ${n} · Винрейт ${Math.round(w.length/n*100)}% · Итог ${eq.toFixed(2)}R (${log.reduce((s,x)=>s+x.money,0).toFixed(2)}$) · PF ${loss?(gain/loss).toFixed(2):"—"} · Просадка ${dd.toFixed(2)}R`:"Сделок пока нет"}
+function pause(){if(rp){clearInterval(rp.timer);rp.timer=0}$("rplay").textContent="▶ Пуск"}
+function play(){if(!rp||rp.picking)return;if(rp.timer)return pause();$("rplay").textContent="⏸ Пауза";rp.timer=setInterval(step,+$("rspeed").value)}
+function startAt(i){if(i<20){$("msg").textContent="Выберите свечу правее: нужно хотя бы 20 свечей истории.";return}
+ i=Math.min(i,full.length-2);rp.picking=false;rp.end=full[i].t+TF[tf][1];bars=full.slice(0,i+1);redraw();setTool("cursor");$("msg").textContent="";clock();
+ chart.timeScale().setVisibleLogicalRange({from:i-120,to:i+30})}
+function exitReplay(){if(!rp)return;pause();const picked=!rp.picking;rp=null;items=items.filter(i=>!i.bt);sel=drag=draft=null;$("rbar").hidden=true;$("ov").classList.remove("draw");
+ if(picked){bars=full;redraw();chart.timeScale().scrollToRealTime()}$("msg").textContent=""}
+function market(type){if(!rp||rp.picking)return;const l=bars.at(-1),it=makePosition(type,{t:l.t,p:l.close});arm(it);items.push(it);setTool("cursor");sel=it}
+$("replay").onclick=()=>{if(rp)return exitReplay();if(!bars.length)return;rp={picking:true,end:0,timer:0};$("rbar").hidden=false;setTool("cursor");$("ov").classList.add("draw");clock();stats()};
+$("rexit").onclick=exitReplay;$("rplay").onclick=play;$("rstep").onclick=()=>{pause();step()};
+$("rspeed").onchange=()=>{if(rp&&rp.timer){pause();play()}};
+$("rbuy").onclick=()=>market("long");$("rsell").onclick=()=>market("short");
+$("rclose").onclick=()=>{if(!rp||rp.picking)return;for(const it of items){if(!it.bt)continue;if(it.bt.state==="open")finish(it,"closed",bars.at(-1).close,rp.end)}
+ items=items.filter(i=>!(i.bt&&i.bt.state==="wait"));sel=null};
+function showLog(){$("logbody").innerHTML=log.length?"<table><tr><th>Инструмент</th><th>Тип</th><th>Открыта</th><th>Вход</th><th>Выход</th><th>R</th><th>$</th></tr>"+[...log].reverse().map(x=>`<tr><td>${String(x.sym).replace(/[<>&]/g,"")} ${x.tf}</td><td>${x.side}</td><td>${fmtTime(x.opened)}</td><td>${x.entry.toFixed(decimals(x.entry))}</td><td>${x.exit.toFixed(decimals(x.exit))}</td><td style="color:${x.r>0?"#089981":"#f23645"}">${x.r}</td><td>${x.money}</td></tr>`).join("")+"</table>":"Пока пусто."}
+$("rlog").onclick=()=>{pause();showLog();$("logdlg").showModal()};$("logok").onclick=()=>$("logdlg").close();
+$("logclear").onclick=()=>{if(confirm("Удалить все сделки бэктеста?")){log=[];save("btlog",log);showLog();stats()}};
+$("logcsv").onclick=()=>{const rows=[["Инструмент","ТФ","Тип","Открыта","Закрыта","Вход","Выход","R","$"],...log.map(x=>[x.sym,x.tf,x.side,fmtTime(x.opened),fmtTime(x.closed),x.entry,x.exit,x.r,x.money])];
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n")],{type:"text/csv"}));a.download="backtest.csv";a.click()};
+addEventListener("keydown",e=>{if(!rp||/INPUT|SELECT/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
+ if(e.key==="ArrowRight"&&e.shiftKey){e.preventDefault();play()}else if(e.key==="ArrowRight"){e.preventDefault();pause();step()}});
+
 /* ---------- панель ---------- */
 function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
-function open(){watch();items=load(storeKey(),[]);sel=draft=null;$("cs").value=contract(sym);$("rate").value="";bars=[];series.setData([]);getData()}
+function open(){exitReplay();watch();items=load(storeKey(),[]);sel=draft=null;$("cs").value=contract(sym);$("rate").value="";bars=[];series.setData([]);getData()}
 $("sym").onchange=e=>{sym=e.target.value;save("sym",sym);open()};
 $("add").onclick=()=>{const s=prompt("Символ Twelve Data, например EUR/JPY")?.trim().toUpperCase();if(!s)return;if(!symbols.includes(s))symbols.push(s);sym=s;save("symbols",symbols);save("sym",sym);fillSymbols();open()};
-TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.classList.toggle("on",i===tf);b.onclick=()=>{tf=i;save("tf",i);[...$("tfs").children].forEach((x,j)=>x.classList.toggle("on",j===i));draft=null;bars=[];series.setData([]);getData()};$("tfs").append(b," ")});
+TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.classList.toggle("on",i===tf);b.onclick=()=>{pause();if(rp&&rp.picking)exitReplay();tf=i;save("tf",i);[...$("tfs").children].forEach((x,j)=>x.classList.toggle("on",j===i));draft=null;bars=[];series.setData([]);getData()};$("tfs").append(b," ")});
 $("key").onclick=()=>{const k=prompt("Ключ с twelvedata.com (хранится только в этом браузере)",apiKey);if(k===null)return;apiKey=k.trim();save("apikey",apiKey);getData()};
-$("reload").onclick=()=>getData(false);
-setInterval(()=>{if($("auto").checked&&apiKey&&!drag&&!draft)getData(false)},120000);
+$("reload").onclick=()=>{pause();getData(false)};
+setInterval(()=>{if($("auto").checked&&apiKey&&!drag&&!draft&&!rp)getData(false)},120000);
 applyColors();fillSymbols();setTool("cursor");open();frame();
 </script></body></html>
