@@ -38,11 +38,13 @@ dialog menu{display:flex;justify-content:space-between;padding:0;margin:14px 0 0
 #rbuy{background:#089981;color:#fff}#rsell{background:#f23645;color:#fff}
 #logdlg{width:min(640px,96vw)}#logbody{max-height:50vh;overflow:auto;margin-top:8px}#logbody table{width:100%;border-collapse:collapse;font-size:12px}#logbody td,#logbody th{padding:4px;border-bottom:1px solid #363a45;text-align:right;white-space:nowrap}
 nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+#mode{border:1px solid #2962ff;color:#5b8cff}#tvbox{position:absolute;inset:0;z-index:8;background:#131722;display:none}
+body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,#shot,#replay,#key,#rbar,#msg,label:has(#auto)){display:none}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
  <span id="tfs"></span><i class="sep"></i>
- <button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
+ <button id="mode"></button><button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
  <label><input type="checkbox" id="auto"> авто 20с</label>
  <button id="replay">⏮ Бэктест</button><button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="key">API-ключ</button>
 </header>
@@ -51,7 +53,7 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
  <select id="rspeed"><option value="1000">1 св/с</option><option value="500">2 св/с</option><option value="200">5 св/с</option><option value="100">10 св/с</option></select>
  <button id="rbuy">Купить</button><button id="rsell">Продать</button><button id="rclose">Закрыть сделки</button>
  <span id="rstats"></span><button id="rlog">Журнал</button><button id="rexit">✕ Выйти</button></div>
-<main><nav id="tools"></nav><div id="wrap"><div id="chart"></div><div id="legend"></div><canvas id="ov"></canvas></div><aside><h4>Список котировок</h4><section id="watch"></section></aside></main>
+<main><nav id="tools"></nav><div id="wrap"><div id="chart"></div><div id="tvbox"></div><div id="legend"></div><canvas id="ov"></canvas></div><aside><h4>Список котировок</h4><section id="watch"></section></aside></main>
 <dialog id="dlg"><b>Настройки графика</b><div id="fields"></div>
  <menu><button id="reset">По умолчанию</button><button id="ok">Готово</button></menu></dialog>
 <dialog id="logdlg"><b>Сделки бэктеста</b><div id="logbody"></div><menu><button id="logclear">Очистить</button><button id="logcsv">Скачать CSV</button><button id="logok">Закрыть</button></menu></dialog>
@@ -92,19 +94,40 @@ function marketOpen(t){const step=TF[tf][1];if(!sym.includes("/")||/^(BTC|ETH)/.
  let d;if(step===86400)d=new Date(t*1000);
  else{const p=Object.fromEntries(nyFmt.formatToParts(t*1000).map(x=>[x.type,+x.value]));d=new Date(Date.UTC(p.year,p.month-1,p.day,p.hour+7))} // торговый день начинается в 17:00
  const w=d.getUTCDay(),md=(d.getUTCMonth()+1)*100+d.getUTCDate();return w!==0&&w!==6&&md!==1225&&md!==101}
+/* ---------- виджет TradingView ---------- */
+let tvMode=load("tvmode",false),tvShown="";
+const TVTF=["1","3","5","15","30","45","60","120","180","240","D","W","M"];
+const TVSYM={SPY:"AMEX:SPY",QQQ:"NASDAQ:QQQ",DIA:"AMEX:DIA"};
+function showTV(){const key=sym+"|"+tf;if(key===tvShown)return;tvShown=key;
+ const box=document.createElement("div");box.className="tradingview-widget-container";box.style.cssText="height:100%;width:100%";
+ const w=document.createElement("div");w.className="tradingview-widget-container__widget";w.style.cssText="height:100%;width:100%";
+ const sc=document.createElement("script");sc.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";sc.async=true;
+ sc.textContent=JSON.stringify({autosize:true,symbol:TVSYM[sym]||(sym.includes("/")?"OANDA:"+sym.replace("/",""):sym),interval:TVTF[tf],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,theme:"dark",style:"1",locale:"ru",hide_side_toolbar:false,allow_symbol_change:true});
+ box.append(w,sc);$("tvbox").replaceChildren(box)}
+function applyMode(){document.body.classList.toggle("tv",tvMode);$("mode").textContent=tvMode?"← Мой график":"TradingView"}
+$("mode").onclick=()=>{exitReplay();tvMode=!tvMode;save("tvmode",tvMode);applyMode();tvShown="";$("tvbox").replaceChildren();draft=sel=null;bars=[];series.setData([]);getData()};
+
+/* загруженные графики помним 10 минут, чтобы переключение не тратило запросы */
+const cache=new Map(),CACHE_MS=10*60*1000;
 async function getData(fit=true){
- const id=++reqId,[, ,interval,n]=TF[tf];let data,msg="";
+ const id=++reqId,[, ,interval,n]=TF[tf],ck=sym+"|"+tf;let data,msg="";
+ if(tvMode){showTV();return}
  if(!apiKey){data=demo();msg="ДЕМО: цены вымышленные. Нажмите «API-ключ»."}
+ else if(fit&&Date.now()-cache.get(ck)?.at<CACHE_MS)data=cache.get(ck).data;
  else try{
   $("msg").textContent="Загрузка…";
   const u="https://api.twelvedata.com/time_series?"+new URLSearchParams({symbol:sym,interval,outputsize:5000,timezone:"UTC",order:"asc",apikey:apiKey});
   const j=await(await fetch(u)).json();
   if(!j.values)throw new Error(j.message||"нет данных");
   data=group([...new Map(j.values.map(v=>({t:Date.parse(v.datetime.replace(" ","T")+(v.datetime.length>10?"Z":"T00:00:00Z"))/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close})).filter(b=>Number.isFinite(b.t+b.open+b.high+b.low+b.close)).map(b=>[b.t,b])).values()].filter(b=>marketOpen(b.t)).sort((a,b)=>a.t-b.t),n);
- }catch(e){if(id!==reqId)return;data=[];msg="Ошибка: "+e.message}
+   cache.set(ck,{at:Date.now(),data});
+ }catch(e){if(id!==reqId)return;data=[];msg="Ошибка: "+e.message;
+  if(/current minute/i.test(e.message)){msg="Слишком много запросов за минуту. Повторю сам через минуту.";setTimeout(()=>{if(id===reqId)getData(fit)},61000)}
+  else if(/for the day|daily/i.test(e.message))msg="Дневной лимит запросов закончился. Живую цену смотрите в режиме TradingView."}
  if(id!==reqId)return;
  // при переходе на зимнее время один местный час повторяется: убираем дубль
  full=data.filter((b,i)=>!i||shown(b.t)>shown(data[i-1].t));
+ if(cache.has(ck)&&full.length)cache.get(ck).data=full;
  bars=rp&&rp.end?full.filter(b=>b.t+TF[tf][1]<=rp.end):full;
  if(rp&&rp.end&&full.length&&!bars.length)msg="На этом таймфрейме нет такой старой истории. Выберите крупнее.";
  $("msg").textContent=msg;
@@ -308,7 +331,7 @@ $("reload").onclick=()=>{pause();getData(false)};
 let ticking=false,lastActive=Date.now(),idle=false;
 const IDLE=3*60*1000; // без движения мыши, касаний и клавиш столько миллисекунд обновление встаёт
 async function tick(){
- if(ticking||!$("auto").checked||!apiKey||rp||drag||draft||document.hidden||!bars.length||!marketOpen(Date.now()/1000))return;
+ if(tvMode||ticking||!$("auto").checked||!apiKey||rp||drag||draft||document.hidden||!bars.length||!marketOpen(Date.now()/1000))return;
  if(Date.now()-lastActive>IDLE){idle=true;$("msg").textContent="Пауза обновления: пошевелите мышкой или коснитесь экрана.";return}
  ticking=true;const id=reqId,[,step,interval,n]=TF[tf],s=sym;
  try{const u="https://api.twelvedata.com/time_series?"+new URLSearchParams({symbol:s,interval,outputsize:30*n,timezone:"UTC",order:"asc",apikey:apiKey});
@@ -329,5 +352,5 @@ $("auto").checked=load("auto",true);$("auto").onchange=()=>{save("auto",$("auto"
 setInterval(tick,20000);
 function active(){lastActive=Date.now();if(idle){idle=false;$("msg").textContent="";tick()}}
 for(const ev of["pointermove","pointerdown","keydown","wheel","touchstart"])addEventListener(ev,active,{capture:true,passive:true});document.addEventListener("visibilitychange",tick);
-applyColors();fillSymbols();setTool("cursor");open();frame();
+applyMode();applyColors();fillSymbols();setTool("cursor");open();frame();
 </script></body></html>
