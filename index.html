@@ -40,6 +40,7 @@ dialog menu{display:flex;justify-content:space-between;padding:0;margin:14px 0 0
 nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 #mode{border:1px solid #2962ff;color:#5b8cff}#tvbox{position:absolute;inset:0;z-index:8;background:#131722;display:none}
 body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,#shot,#replay,#key,#rbar,#msg,label:has(#auto)){display:none}
+body.tv :is(header,aside){display:none}body.tv main{gap:0}body.tv{gap:0}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
@@ -95,14 +96,14 @@ function marketOpen(t){const step=TF[tf][1];if(!sym.includes("/")||/^(BTC|ETH)/.
  else{const p=Object.fromEntries(nyFmt.formatToParts(t*1000).map(x=>[x.type,+x.value]));d=new Date(Date.UTC(p.year,p.month-1,p.day,p.hour+7))} // торговый день начинается в 17:00
  const w=d.getUTCDay(),md=(d.getUTCMonth()+1)*100+d.getUTCDate();return w!==0&&w!==6&&md!==1225&&md!==101}
 /* ---------- виджет TradingView ---------- */
-let tvMode=load("tvmode",false),tvShown="";
+let tvMode=true,tvShown=""; // сайт работает только в режиме TradingView
 const TVTF=["1","3","5","15","30","45","60","120","180","240","D","W","M"];
 const TVSYM={SPY:"AMEX:SPY",QQQ:"NASDAQ:QQQ",DIA:"AMEX:DIA"};
 function showTV(){const key=sym+"|"+tf;if(key===tvShown)return;tvShown=key;
  const box=document.createElement("div");box.className="tradingview-widget-container";box.style.cssText="height:100%;width:100%";
  const w=document.createElement("div");w.className="tradingview-widget-container__widget";w.style.cssText="height:100%;width:100%";
  const sc=document.createElement("script");sc.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";sc.async=true;
- sc.textContent=JSON.stringify({autosize:true,symbol:TVSYM[sym]||(sym.includes("/")?"OANDA:"+sym.replace("/",""):sym),interval:TVTF[tf],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,theme:"dark",style:"1",locale:"ru",hide_side_toolbar:false,allow_symbol_change:true});
+ sc.textContent=JSON.stringify({autosize:true,symbol:TVSYM[sym]||(sym.includes("/")?"OANDA:"+sym.replace("/",""):sym),interval:TVTF[tf],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,theme:"dark",style:"1",locale:"ru",hide_side_toolbar:false,allow_symbol_change:true,watchlist:symbols.map(x=>TVSYM[x]||(x.includes("/")?"OANDA:"+x.replace("/",""):x))});
  box.append(w,sc);$("tvbox").replaceChildren(box)}
 function applyMode(){document.body.classList.toggle("tv",tvMode);$("mode").textContent=tvMode?"← Мой график":"TradingView"}
 $("mode").onclick=()=>{exitReplay();tvMode=!tvMode;save("tvmode",tvMode);applyMode();tvShown="";$("tvbox").replaceChildren();draft=sel=null;bars=[];series.setData([]);getData()};
