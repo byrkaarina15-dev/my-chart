@@ -42,6 +42,7 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,#shot,#replay,#key,#rbar,#msg,label:has(#auto)){display:none}
 #pdlg{width:min(360px,94vw);max-height:90vh;overflow:auto}#pdlg h4{margin:14px 0 4px;color:#787b86;font-size:11px;text-transform:uppercase}
 #pdlg input,#pdlg select{width:130px}#pdlg input[type=checkbox]{width:auto}#pdlg input[type=color]{width:48px}#pinfo{margin-top:10px;line-height:1.6;color:#b2b5be}
+#themes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}#dlg{max-height:90vh}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
@@ -106,7 +107,7 @@ function showTV(){const key=sym+"|"+tf;if(key===tvShown)return;tvShown=key;
  const box=document.createElement("div");box.className="tradingview-widget-container";box.style.cssText="height:100%;width:100%";
  const w=document.createElement("div");w.className="tradingview-widget-container__widget";w.style.cssText="height:100%;width:100%";
  const sc=document.createElement("script");sc.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";sc.async=true;
- sc.textContent=JSON.stringify({autosize:true,symbol:TVSYM[sym]||(sym.includes("/")?"OANDA:"+sym.replace("/",""):sym),interval:TVTF[tf],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,theme:"dark",style:"1",locale:"ru",hide_side_toolbar:false,allow_symbol_change:true,watchlist:symbols.map(x=>TVSYM[x]||(x.includes("/")?"OANDA:"+x.replace("/",""):x))});
+ sc.textContent=JSON.stringify({autosize:true,symbol:TVSYM[sym]||(sym.includes("/")?"OANDA:"+sym.replace("/",""):sym),interval:TVTF[tf],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,theme:light(colors.bg)?"light":"dark",style:"1",locale:"ru",hide_side_toolbar:false,allow_symbol_change:true,watchlist:symbols.map(x=>TVSYM[x]||(x.includes("/")?"OANDA:"+x.replace("/",""):x))});
  box.append(w,sc);$("tvbox").replaceChildren(box)}
 function applyMode(){document.body.classList.toggle("tv",tvMode);$("mode").textContent=tvMode?"← Мой график":"TradingView"}
 $("mode").onclick=()=>{exitReplay();tvMode=!tvMode;save("tvmode",tvMode);applyMode();tvShown="";$("tvbox").replaceChildren();draft=sel=null;bars=[];series.setData([]);getData()};
@@ -222,7 +223,7 @@ function calc(it){const[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
 /* ---------- отрисовка ---------- */
 const ctx=$("ov").getContext("2d");
 function seg(a,b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
-function label(t,x,y){ctx.fillStyle="#d1d4dc";ctx.fillText(t,x,y)}
+function label(t,x,y){ctx.fillStyle=light(colors.bg)?"#131722":"#d1d4dc";ctx.fillText(t,x,y)}
 function paint(it){if(isPos(it)){paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q;ctx.strokeStyle="#4c8dff";ctx.lineWidth=it===sel?2.5:1.5;ctx.fillStyle="rgba(41,98,255,.15)";
  switch(it.type){
   case"trend":seg(a,b);break;
@@ -260,6 +261,20 @@ function applyColors(){const c=colors,text=light(c.bg)?"#131722":"#d1d4dc";
  $("wrap").style.background=c.bg;$("wrap").style.color=text}
 for(const k in DEF){const l=document.createElement("label"),i=document.createElement("input");i.type="color";i.id="c_"+k;i.value=colors[k];
  i.oninput=()=>{colors[k]=i.value;save("colors",colors);applyColors()};l.append(NAMES[k],i);$("fields").append(l)}
+/* готовые темы: тело, обводка и фитиль растущей/падающей свечи, фон, сетка */
+const theme=(up,down,bg,grid,bUp=up,bDown=down,wUp=bUp,wDown=bDown)=>({up,down,borderUp:bUp,borderDown:bDown,wickUp:wUp,wickDown:wDown,bg,grid});
+const THEMES={"Тёмная":DEF,
+ "Светлая":theme("#089981","#f23645","#ffffff","#eceff2"),
+ "Классика":theme("#1b5e20","#801922","#ffffff","#ffffff","#000000","#000000"),
+ "Чёрно-белая":theme("#ffffff","#000000","#ffffff","#f0f0f0","#000000","#000000"),
+ "Полночь":theme("#2962ff","#e040fb","#0b1026","#18204a"),
+ "Неон":theme("#00e676","#ff1744","#000000","#141414"),
+ "Бумага":theme("#4f7942","#a0522d","#f4ecd8","#e6dcc0"),
+ "Графит":theme("#d1d4dc","#5d606b","#1c1c1c","#2a2a2a")};
+const themes=document.createElement("div");themes.id="themes";
+for(const[name,c]of Object.entries(THEMES)){const b=document.createElement("button");b.textContent=name;b.style.cssText=`background:${c.bg};color:${light(c.bg)?"#131722":"#d1d4dc"};border:2px solid ${c.borderUp==="#000000"?c.borderUp:c.up}`;
+ b.onclick=()=>{colors={...c};save("colors",colors);for(const k in DEF)$("c_"+k).value=colors[k];applyColors()};themes.append(b)}
+$("fields").prepend(themes);
 $("cfg").onclick=()=>$("dlg").showModal();$("ok").onclick=()=>$("dlg").close();
 $("reset").onclick=()=>{colors={...DEF};save("colors",colors);for(const k in DEF)$("c_"+k).value=DEF[k];applyColors()};
 
