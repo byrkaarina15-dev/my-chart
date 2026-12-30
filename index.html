@@ -40,7 +40,8 @@ dialog menu{display:flex;justify-content:space-between;padding:0;margin:14px 0 0
 nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 #mode{border:1px solid #2962ff;color:#5b8cff}#tvbox{position:absolute;inset:0;z-index:8;background:#131722;display:none}
 body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,#shot,#replay,#key,#rbar,#msg,label:has(#auto)){display:none}
-body.tv :is(header,aside){display:none}body.tv main{gap:0}body.tv{gap:0}
+#pdlg{width:min(360px,94vw);max-height:90vh;overflow:auto}#pdlg h4{margin:14px 0 4px;color:#787b86;font-size:11px;text-transform:uppercase}
+#pdlg input,#pdlg select{width:130px}#pdlg input[type=checkbox]{width:auto}#pdlg input[type=color]{width:48px}#pinfo{margin-top:10px;line-height:1.6;color:#b2b5be}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
@@ -58,12 +59,14 @@ body.tv :is(header,aside){display:none}body.tv main{gap:0}body.tv{gap:0}
 <dialog id="dlg"><b>Настройки графика</b><div id="fields"></div>
  <menu><button id="reset">По умолчанию</button><button id="ok">Готово</button></menu></dialog>
 <dialog id="logdlg"><b>Сделки бэктеста</b><div id="logbody"></div><menu><button id="logclear">Очистить</button><button id="logcsv">Скачать CSV</button><button id="logok">Закрыть</button></menu></dialog>
+<dialog id="pdlg"><b id="ptitle">Позиция</b><div id="pfields"></div><div id="pinfo"></div>
+ <menu><button id="pdel">Удалить</button><button id="preset">Стиль по умолчанию</button><button id="pok">Готово</button></menu></dialog>
 <footer>
  Депозит $<input id="dep" type="number" value="1000">
  Риск %<input id="risk" type="number" value="1" step="0.1">
  Контракт<input id="cs" type="number">
  Курс валюты котировки к $<input id="rate" type="number" step="any" placeholder="авто">
- <span id="calc">Нарисуйте «Лонг» или «Шорт»</span>
+ <button id="pcfg">⚙ Свойства позиции</button><span id="calc">Нарисуйте «Лонг» или «Шорт»</span>
 </footer>
 <script>
 "use strict";
@@ -96,7 +99,7 @@ function marketOpen(t){const step=TF[tf][1];if(!sym.includes("/")||/^(BTC|ETH)/.
  else{const p=Object.fromEntries(nyFmt.formatToParts(t*1000).map(x=>[x.type,+x.value]));d=new Date(Date.UTC(p.year,p.month-1,p.day,p.hour+7))} // торговый день начинается в 17:00
  const w=d.getUTCDay(),md=(d.getUTCMonth()+1)*100+d.getUTCDate();return w!==0&&w!==6&&md!==1225&&md!==101}
 /* ---------- виджет TradingView ---------- */
-let tvMode=true,tvShown=""; // сайт работает только в режиме TradingView
+let tvMode=load("tvmode",false),tvShown="";
 const TVTF=["1","3","5","15","30","45","60","120","180","240","D","W","M"];
 const TVSYM={SPY:"AMEX:SPY",QQQ:"NASDAQ:QQQ",DIA:"AMEX:DIA"};
 function showTV(){const key=sym+"|"+tf;if(key===tvShown)return;tvShown=key;
@@ -220,7 +223,7 @@ function calc(it){const[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
 const ctx=$("ov").getContext("2d");
 function seg(a,b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
 function label(t,x,y){ctx.fillStyle="#d1d4dc";ctx.fillText(t,x,y)}
-function paint(it){const q=it.pts.map(XY),[a,b,c]=q;ctx.strokeStyle="#4c8dff";ctx.lineWidth=it===sel?2.5:1.5;ctx.fillStyle="rgba(41,98,255,.15)";
+function paint(it){if(isPos(it)){paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q;ctx.strokeStyle="#4c8dff";ctx.lineWidth=it===sel?2.5:1.5;ctx.fillStyle="rgba(41,98,255,.15)";
  switch(it.type){
   case"trend":seg(a,b);break;
   case"line":{const dx=b.x-a.x,dy=b.y-a.y,k=1e4/(Math.hypot(dx,dy)||1);seg({x:a.x-dx*k,y:a.y-dy*k},{x:a.x+dx*k,y:a.y+dy*k});break}
@@ -243,7 +246,7 @@ function frame(){const cv=$("ov"),w=chart.timeScale().width(),h=$("wrap").client
  ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,w,h);ctx.font="12px system-ui";
  if(bars.length){items.forEach(paint);if(draft){if(draft.type==="tri"&&draft.pts.length<3){ctx.strokeStyle="#4c8dff";seg(XY(draft.pts[0]),XY(draft.pts[1]))}else paint(draft)}}
  const pos=sel&&/long|short/.test(sel.type)?sel:[...items].reverse().find(i=>/long|short/.test(i.type));
- const text=pos&&bars.length?calc(pos).text:"Нарисуйте «Лонг» или «Шорт»";if(text!==lastCalc)$("calc").textContent=lastCalc=text;
+ const text=pos&&bars.length?posText(pos):"Нарисуйте «Лонг» или «Шорт»";if(text!==lastCalc)$("calc").textContent=lastCalc=text;
  legend();requestAnimationFrame(frame)}
 
 /* ---------- цвета ---------- */
@@ -281,7 +284,7 @@ function arm(it){const e=it.pts[0],last=bars.at(-1);
  const market=Math.abs(e.p-last.close)<=(last.high-last.low)*.15;if(market)e.p=last.close;
  it.bt={state:market?"open":"wait",seen:rp.end,opened:rp.end,entry:e.p,risk:Math.abs(e.p-it.pts[1].p)};e.t=last.t;it.pts[3].t=last.t+TF[tf][1]*25}
 function finish(it,state,price,time){const b=it.bt,d=it.type==="long"?1:-1,r=b.risk?(price-b.entry)*d/b.risk:0;b.state=state;
- log.push({sym,tf:TF[tf][0],side:d>0?"Лонг":"Шорт",opened:b.opened,closed:time,entry:b.entry,exit:price,r:+r.toFixed(2),money:+(r*riskMoney()).toFixed(2)});save("btlog",log);it.pts[3].t=time;stats()}
+ log.push({sym,tf:TF[tf][0],side:d>0?"Лонг":"Шорт",opened:b.opened,closed:time,entry:b.entry,exit:price,r:+r.toFixed(2),money:+(r*(props(it).riskType==="usd"?+props(it).risk:props(it).dep*props(it).risk/100)).toFixed(2)});save("btlog",log);it.pts[3].t=time;stats()}
 function check(bar){const end=bar.t+TF[tf][1];
  for(const it of items){const b=it.bt;if(!b||(b.state!=="wait"&&b.state!=="open")||bar.t<b.seen)continue;b.seen=end;
   const long=it.type==="long",sl=it.pts[1].p,tp=it.pts[2].p;let filledNow=false;
@@ -319,6 +322,78 @@ $("logcsv").onclick=()=>{const rows=[["Инструмент","ТФ","Тип","О
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n")],{type:"text/csv"}));a.download="backtest.csv";a.click()};
 addEventListener("keydown",e=>{if(!rp||/INPUT|SELECT/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
  if(e.key==="ArrowRight"&&e.shiftKey){e.preventDefault();play()}else if(e.key==="ArrowRight"){e.preventDefault();pause();step()}});
+
+/* ---------- свойства позиции, как в TradingView ---------- */
+const STYLE={stopColor:"#f23645",targetColor:"#089981",lineColor:"#9598a1",textColor:"#ffffff",alpha:20,font:12,stats:true};
+const isPos=i=>!!i&&(i.type==="long"||i.type==="short");
+const pipSize=()=>{const[base,q]=sym.split("/");return!q?.01:q==="JPY"||base==="XAU"?(base==="XAU"?.1:.01):base==="XAG"?.01:.0001};
+function props(it){if(!it.props){const d=load("posdef",{});it.props={dep:+$("dep").value||1000,risk:+$("risk").value||1,riskType:"pct",lev:100,cs:+$("cs").value||contract(sym),...STYLE,...d}}return it.props}
+const rgba=(hex,a)=>{const n=parseInt(hex.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a/100})`};
+function metrics(it){const P=props(it),[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
+ const rate=+$("rate").value||(!quote||quote==="USD"?1:base==="USD"?1/e:0),sd=Math.abs(e-sl),td=Math.abs(tp-e),risk=P.riskType==="usd"?+P.risk:P.dep*P.risk/100;
+ const cs=+P.cs||contract(sym),lot=rate&&sd?Math.floor(risk/(sd*cs*rate)*100+1e-9)/100:0,loss=lot*sd*cs*rate,gain=lot*td*cs*rate;
+ // залог: стоимость позиции в $, делённая на плечо
+ const margin=lot*cs*e*rate/(P.lev||1);
+ return{e,sl,tp,sd,td,rr:sd?td/sd:0,rate,cs,lot,loss,gain,margin,wrong:(it.type==="long")!==(sl<e)||(it.type==="long")!==(tp>e)}}
+function posText(it){const m=metrics(it),d=decimals(m.e),q=sym.split("/")[1];
+ if(m.wrong)return"Проверьте: стоп или тейк не с той стороны от входа";
+ if(!m.rate)return"Укажите курс: сколько $ стоит 1 "+q;
+ return`Вход ${m.e.toFixed(d)} · Стоп ${m.sl.toFixed(d)} · Тейк ${m.tp.toFixed(d)} · ${q?"Лот":"Кол-во"} ${m.lot.toFixed(2)} · −$${m.loss.toFixed(2)} / +$${m.gain.toFixed(2)} · R:R ${m.rr.toFixed(2)} · Залог $${m.margin.toFixed(2)}${m.margin>props(it).dep?" ⚠ больше депозита":""}`}
+function tag(text,cx,y,bg){const P=ctx.P,w=ctx.measureText(text).width+12,h=P.font+8;ctx.fillStyle=bg;ctx.fillRect(cx-w/2,y,w,h);ctx.fillStyle=P.textColor;ctx.textBaseline="middle";ctx.textAlign="center";ctx.fillText(text,cx,y+h/2);ctx.textAlign="left";ctx.textBaseline="alphabetic"}
+function paintPos(it){const P=props(it),q=it.pts.map(XY),[a,b,c]=q,x2=q[3].x,w=x2-a.x,cx=a.x+w/2,m=metrics(it),d=decimals(m.e),pip=pipSize();
+ ctx.fillStyle=rgba(P.targetColor,P.alpha);ctx.fillRect(a.x,a.y,w,c.y-a.y);ctx.fillStyle=rgba(P.stopColor,P.alpha);ctx.fillRect(a.x,a.y,w,b.y-a.y);
+ ctx.strokeStyle=P.lineColor;seg(a,{x:x2,y:a.y});
+ ctx.font=P.font+"px system-ui";ctx.P=P;
+ if(P.stats||it===sel){const h=P.font+8,part=(v,pr,sum)=>`${v.toFixed(d)} (${(v/m.e*100).toFixed(2)}%) ${(v/pip).toFixed(1)} п., Сумма: ${sum.toFixed(2)}`;
+  tag("Цель: "+part(m.td,m.tp,+P.dep+m.gain),cx,c.y<a.y?c.y-h-2:c.y+2,P.targetColor);
+  tag("Стоп: "+part(m.sd,m.sl,+P.dep-m.loss),cx,b.y>a.y?b.y+2:b.y-h-2,P.stopColor);
+  const last=bars.at(-1).close,pl=(last-m.e)*(it.type==="long"?1:-1)*m.lot*m.cs*m.rate;
+  tag(`${it.bt?STATE[it.bt.state]+", ":""}P&L: ${pl.toFixed(2)}, Кол-во: ${m.lot.toFixed(2)}`,cx,a.y-h-1,pl<0?P.stopColor:P.targetColor);
+  tag("Риск/прибыль: "+m.rr.toFixed(2),cx,a.y+1,"#363a45")}
+ else if(it.bt){ctx.fillStyle=P.lineColor;ctx.fillText(STATE[it.bt.state],a.x+4,a.y-4)}
+ // цены на правом краю блока
+ for(const[p,y,bg]of[[m.tp,c.y,P.targetColor],[m.e,a.y,"#363a45"],[m.sl,b.y,P.stopColor]]){const t=p.toFixed(d),tw=ctx.measureText(t).width+8;ctx.fillStyle=bg;ctx.fillRect(x2+4,y-P.font/2-3,tw,P.font+6);ctx.fillStyle=P.textColor;ctx.fillText(t,x2+8,y+P.font/2-2)}
+ ctx.font="12px system-ui"}
+let pit=null;
+function openPos(it){pit=it;const P=props(it),m=metrics(it),d=decimals(m.e),pip=pipSize(),sign=it.type==="long"?1:-1;
+ $("ptitle").textContent=(it.type==="long"?"Длинная позиция":"Короткая позиция")+" · "+sym;
+ const box=$("pfields");box.replaceChildren();
+ const head=t=>{const h=document.createElement("h4");h.textContent=t;box.append(h)};
+ const field=(label,type,value,set)=>{const l=document.createElement("label"),i=document.createElement(type==="select"?"select":"input");
+  if(type==="select"){i.append(new Option("% депозита","pct"),new Option("$","usd"));i.value=value}else{i.type=type;if(type==="number")i.step="any";if(type==="checkbox")i.checked=value;else i.value=value}
+  i.onchange=()=>{set(type==="checkbox"?i.checked:i.value);const{dep,risk,riskType,lev,cs,...style}=P;save("posdef",{dep,risk,riskType,lev,...style});persist();openPos(it)};l.append(label,i);box.append(l)};
+ const num=k=>v=>{if(+v>0)P[k]=+v};
+ head("Счёт и риск");
+ field("Размер депозита, $","number",P.dep,num("dep"));
+ field("Риск","number",P.risk,num("risk"));
+ field("Риск в","select",P.riskType,v=>P.riskType=v);
+ field("Плечо 1:","number",P.lev,num("lev"));
+ field("Размер лота (контракт)","number",P.cs,num("cs"));
+ head("Уровни");
+ const lock=it.bt&&it.bt.state!=="wait";
+ if(!lock)field("Цена входа","number",m.e.toFixed(d),v=>{if(+v>0)it.pts[0].p=+v});
+ field("Тейк, цена","number",m.tp.toFixed(d),v=>{if(+v>0)it.pts[2].p=+v});
+ field("Тейк, пункты","number",(m.td/pip).toFixed(1),v=>{if(+v>0)it.pts[2].p=it.pts[0].p+sign*v*pip});
+ field("Стоп, цена","number",m.sl.toFixed(d),v=>{if(+v>0)it.pts[1].p=+v});
+ field("Стоп, пункты","number",(m.sd/pip).toFixed(1),v=>{if(+v>0)it.pts[1].p=it.pts[0].p-sign*v*pip});
+ head("Стиль");
+ for(const[k,n]of[["targetColor","Цвет зоны тейка"],["stopColor","Цвет зоны стопа"],["lineColor","Линия входа"],["textColor","Цвет текста"]])field(n,"color",P[k],v=>P[k]=v);
+ field("Плотность заливки, %","number",P.alpha,v=>P.alpha=Math.max(0,Math.min(90,+v||0)));
+ field("Размер шрифта","number",P.font,v=>P.font=Math.max(8,Math.min(24,+v||12)));
+ field("Всегда показывать статистику","checkbox",P.stats,v=>P.stats=v);
+ $("pinfo").textContent=posText(it);if(!$("pdlg").open)$("pdlg").showModal()}
+const curPos=()=>isPos(sel)?sel:[...items].reverse().find(isPos);
+$("pcfg").onclick=()=>{const it=curPos();if(it)openPos(it);else $("calc").textContent="Сначала нарисуйте «Лонг» или «Шорт»"};
+$("wrap").addEventListener("dblclick",e=>{if(tool!=="cursor"||!bars.length)return;const m=point(e),it=[...items].reverse().find(i=>isPos(i)&&hit(i,m));if(it){sel=it;openPos(it)}});
+$("pok").onclick=()=>$("pdlg").close();
+$("pdel").onclick=()=>{items=items.filter(i=>i!==pit);sel=null;persist();$("pdlg").close()};
+$("preset").onclick=()=>{Object.assign(pit.props,STYLE);const{cs,...d}=pit.props;save("posdef",d);persist();openPos(pit)};
+
+/* поля депозита и риска внизу и окно свойств показывают одни и те же значения */
+for(const k of["dep","risk"]){const d=load("posdef",{});if(d[k])$(k).value=d[k];
+ $(k).onchange=()=>{const v=+$(k).value;if(!(v>0))return;const def={...load("posdef",{}),[k]:v};if(k==="risk")def.riskType="pct";save("posdef",def);
+  const it=curPos();if(it){const P=props(it);P[k]=v;if(k==="risk")P.riskType="pct";persist()}}}
+$("pdlg").addEventListener("close",()=>{const d=load("posdef",{});if(d.dep)$("dep").value=d.dep;if(d.risk&&d.riskType!=="usd")$("risk").value=d.risk});
 
 /* ---------- панель ---------- */
 function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
