@@ -392,8 +392,8 @@ function pill(text,x,y,bg,left){const w=ctx.measureText(text).width+14,h=ctx.P.f
 function dot(x,y,c){ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#fff";ctx.stroke()}
 function paintFill(it,f){const P=ctx.P,long=it.type==="long",d=decimals(it.pts[0].p);
  ctx.save();
- if(!f){const y=Y(it.pts[0].p),x=X(it.pts[0].t);ctx.setLineDash([6,4]);ctx.strokeStyle=ENTRY;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(it.pts[3].t),y);ctx.stroke();
-  pill("⏳ Ждёт входа "+it.pts[0].p.toFixed(d),x-8,y,ENTRY,true);ctx.restore();return}
+ if(!f){const y=Y(it.pts[0].p),x=X(it.pts[0].t);ctx.setLineDash([6,4]);ctx.strokeStyle=ENTRY;ctx.lineWidth=1;ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(it.pts[3].t),y);ctx.stroke();
+  ctx.globalAlpha=.55;ctx.fillStyle=ENTRY;ctx.textAlign="right";ctx.fillText("Ждёт входа "+it.pts[0].p.toFixed(d),x-8,y+4);ctx.restore();return}
  const x1=X(f.t0),y1=Y(f.entry),x2=X(f.t1),y2=Y(f.price),good=(f.price-f.entry)*(long?1:-1)>=0,col=good?P.targetColor:P.stopColor;
  ctx.fillStyle=rgba(col,Math.min(90,+P.alpha+22));ctx.fillRect(x1,Math.min(y1,y2),x2-x1,Math.abs(y2-y1));
  ctx.setLineDash([5,4]);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
