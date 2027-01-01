@@ -456,31 +456,34 @@ function fillOf(it){const b=it.bt;
 const ENTRY="#2962ff";
 function pill(text,x,y,bg,left){const w=ctx.measureText(text).width+14,h=ctx.P.font+10,x0=left?x-w:x;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x0,y-h/2,w,h,h/2);ctx.fill();ctx.fillStyle="#fff";ctx.textBaseline="middle";ctx.fillText(text,x0+7,y+1);ctx.textBaseline="alphabetic"}
 function dot(x,y,c){ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#fff";ctx.stroke()}
-function paintFill(it,f){const P=ctx.P,long=it.type==="long",d=decimals(it.pts[0].p);
+function paintFill(it,f,show){const P=ctx.P,long=it.type==="long",d=decimals(it.pts[0].p);
  ctx.save();
  if(!f){const y=Y(it.pts[0].p),x=X(it.pts[0].t);ctx.setLineDash([6,4]);ctx.strokeStyle=ENTRY;ctx.lineWidth=1;ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(it.pts[3].t),y);ctx.stroke();
-  ctx.globalAlpha=.55;ctx.fillStyle=ENTRY;ctx.textAlign="right";ctx.fillText("Ждёт входа "+it.pts[0].p.toFixed(d),x-8,y+4);ctx.restore();return}
+  ctx.globalAlpha=.55;ctx.fillStyle=ENTRY;ctx.textAlign="right";if(show)ctx.fillText("Ждёт входа "+it.pts[0].p.toFixed(d),x-8,y+4);ctx.restore();return}
  const x1=X(f.t0),y1=Y(f.entry),x2=X(f.t1),y2=Y(f.price),good=(f.price-f.entry)*(long?1:-1)>=0,col=good?P.targetColor:P.stopColor;
  ctx.fillStyle=rgba(col,Math.min(90,+P.alpha+22));ctx.fillRect(x1,Math.min(y1,y2),x2-x1,Math.abs(y2-y1));
  ctx.setLineDash([5,4]);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
  // стрелка входа: для лонга снизу, для шорта сверху
  const k=long?1:-1;ctx.fillStyle=ENTRY;ctx.beginPath();ctx.moveTo(x1,y1+7*k);ctx.lineTo(x1-6,y1+17*k);ctx.lineTo(x1+6,y1+17*k);ctx.fill();
- dot(x1,y1,ENTRY);pill((long?"Покупка ":"Продажа ")+f.entry.toFixed(d),x1-12,y1+14,ENTRY,true);
- if(f.state!=="open"){dot(x2,y2,col);pill((f.state==="win"?"✔ Тейк ":f.state==="loss"?"✖ Стоп ":"Закрыта ")+f.price.toFixed(d),x2+10,y2,col)}
+ dot(x1,y1,ENTRY);if(show)pill((long?"Покупка ":"Продажа ")+f.entry.toFixed(d),x1-12,y1+14,ENTRY,true);
+ if(f.state!=="open"){dot(x2,y2,col);if(show)pill((f.state==="win"?"✔ Тейк ":f.state==="loss"?"✖ Стоп ":"Закрыта ")+f.price.toFixed(d),x2+10,y2,col)}
  ctx.restore()}
-function paintPos(it){const P=props(it),q=it.pts.map(XY),[a,b,c]=q,x2=q[3].x,w=x2-a.x,cx=a.x+w/2,m=metrics(it),d=decimals(m.e),pip=pipSize();
+// где сейчас курсор (или последнее касание): по нему показываем надписи позиции
+let mouse=null;
+for(const ev of["pointermove","pointerdown"])$("wrap").addEventListener(ev,e=>{const r=$("ov").getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top}},true);
+$("wrap").addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")mouse=null});
+function paintPos(it){const show=!!(props(it).always||(mouse&&hit(it,mouse))||(drag&&it===sel));const P=props(it),q=it.pts.map(XY),[a,b,c]=q,x2=q[3].x,w=x2-a.x,cx=a.x+w/2,m=metrics(it),d=decimals(m.e),pip=pipSize();
  ctx.fillStyle=rgba(P.targetColor,P.alpha);ctx.fillRect(a.x,a.y,w,c.y-a.y);ctx.fillStyle=rgba(P.stopColor,P.alpha);ctx.fillRect(a.x,a.y,w,b.y-a.y);
  ctx.strokeStyle=P.lineColor;seg(a,{x:x2,y:a.y});
- ctx.font=P.font+"px system-ui";ctx.P=P;const f=fillOf(it);if(P.fill!==false)paintFill(it,f);
- if(P.stats||it===sel){const short=!!P.compact;const h=P.font+8,part=(v,pr,sum)=>short?`${(v/pip).toFixed(1)} п., ${sum.toFixed(2)}`:`${v.toFixed(d)} (${(v/m.e*100).toFixed(2)}%) ${(v/pip).toFixed(1)} п., Сумма: ${sum.toFixed(2)}`;
+ ctx.font=P.font+"px system-ui";ctx.P=P;const f=fillOf(it);if(P.fill!==false)paintFill(it,f,show);
+ if(show){const short=!!P.compact;const h=P.font+8,part=(v,pr,sum)=>short?`${(v/pip).toFixed(1)} п., ${sum.toFixed(2)}`:`${v.toFixed(d)} (${(v/m.e*100).toFixed(2)}%) ${(v/pip).toFixed(1)} п., Сумма: ${sum.toFixed(2)}`;
   tag("Цель: "+part(m.td,m.tp,+P.dep+m.gain),cx,c.y<a.y?c.y-h-2:c.y+2,P.targetColor);
   tag("Стоп: "+part(m.sd,m.sl,+P.dep-m.loss),cx,b.y>a.y?b.y+2:b.y-h-2,P.stopColor);
   const pl=f?(f.price-f.entry)*(it.type==="long"?1:-1)*m.lot*m.cs*m.rate:0;
   tag(`${it.bt?STATE[it.bt.state]+", ":""}P&L: ${pl.toFixed(2)}, Кол-во: ${m.lot.toFixed(2)}`,cx,a.y-h-1,pl<0?P.stopColor:P.targetColor);
   tag("Риск/прибыль: "+m.rr.toFixed(2),cx,a.y+1,"#363a45")}
- else if(it.bt){ctx.fillStyle=P.lineColor;ctx.fillText(STATE[it.bt.state],a.x+4,a.y-4)}
  // цены на правом краю блока
- if(P.priceTags!==false)for(const[p,y,bg]of[[m.tp,c.y,P.targetColor],[m.e,a.y,"#363a45"],[m.sl,b.y,P.stopColor]]){if(P.fill!==false&&f&&f.state!=="open"&&Math.abs(p-f.price)<1e-9)continue; // здесь уже стоит метка выхода
+ if(show&&P.priceTags!==false)for(const[p,y,bg]of[[m.tp,c.y,P.targetColor],[m.e,a.y,"#363a45"],[m.sl,b.y,P.stopColor]]){if(P.fill!==false&&f&&f.state!=="open"&&Math.abs(p-f.price)<1e-9)continue; // здесь уже стоит метка выхода
  const t=p.toFixed(d),tw=ctx.measureText(t).width+8;ctx.fillStyle=bg;ctx.fillRect(x2+4,y-P.font/2-3,tw,P.font+6);ctx.fillStyle=P.textColor;ctx.fillText(t,x2+8,y+P.font/2-2)}
  ctx.font="12px system-ui"}
 let pit=null,psnap=null,ptab="args";
@@ -515,7 +518,7 @@ function drawPos(){const it=pit,P=props(it),m=metrics(it),d=decimals(m.e),tick=t
   row("Вход и заполнение",input("checkbox",P.fill!==false,v=>P.fill=v));
   row("Метки цен",input("checkbox",P.priceTags!==false,v=>P.priceTags=v));
   row("Компактный режим",input("checkbox",!!P.compact,v=>P.compact=v));
-  row("Всегда показывать статистику",input("checkbox",P.stats,v=>P.stats=v))}
+  row("Надписи видны всегда",input("checkbox",!!P.always,v=>P.always=v))}
  else{head("Показывать на таймфреймах");for(const[k,n]of VIS)row(n,input("checkbox",!(P.hide&&P.hide[k]),v=>P.hide={...P.hide,[k]:!v}))}
  $("pinfo").textContent=posText(it)}
 for(const b of $("ptabs").children)b.onclick=()=>{ptab=b.dataset.tab;drawPos()};
@@ -530,7 +533,7 @@ $("pok").onclick=()=>{save("posdef",{...load("posdef",{}),dep:pit.props.dep,risk
 const removePos=it=>{items=items.filter(i=>i!==it);sel=null;persist()};
 $("ptpl").onchange=()=>{const v=$("ptpl").value;$("ptpl").value="";
  if(v==="save")save("posdef",defaults(pit));
- if(v==="style"){Object.assign(pit.props,STYLE,{priceTags:true,compact:false,fill:true});drawPos()}
+ if(v==="style"){Object.assign(pit.props,STYLE,{priceTags:true,compact:false,fill:true,always:false});drawPos()}
  if(v==="del"){removePos(pit);$("pdlg").close()}};
 $("ptset").onclick=()=>{if(!sel)return;isPos(sel)?openPos(sel):openNote(sel)};$("ptdel").onclick=()=>{if(sel)removePos(sel)};
 for(const ev of["pointerdown","dblclick"])$("ptool").addEventListener(ev,e=>e.stopPropagation());
