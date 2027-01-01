@@ -48,6 +48,7 @@ body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,
 #pfields{max-height:48vh;overflow:auto;padding-right:4px}#pdlg .pair{display:flex;gap:6px}#pdlg .pair input,#pdlg .pair select{width:96px}
 .pfoot{display:flex;gap:8px;margin-top:14px}#ptpl{margin-right:auto;border:1px solid #363a45}#pcancel{border:1px solid #787b86}#pok{background:#d1d4dc;color:#131722;padding:5px 18px}
 #ptool{position:absolute;z-index:7;display:flex;gap:2px;background:#1e222d;border:1px solid #363a45;border-radius:6px;padding:2px;color:#d1d4dc}#ptool[hidden]{display:none}
+#ndlg{width:min(360px,94vw)}#ndlg label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}#ntext{width:100%;box-sizing:border-box;margin:10px 0;background:#131722;color:#d1d4dc;border:1px solid #363a45;border-radius:6px;padding:8px;font:14px system-ui}#ncancel{border:1px solid #787b86}#nok{background:#d1d4dc;color:#131722;padding:5px 18px}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
@@ -65,6 +66,16 @@ body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,
 <dialog id="dlg"><b>Настройки графика</b><div id="fields"></div>
  <menu><button id="reset">По умолчанию</button><button id="ok">Готово</button></menu></dialog>
 <dialog id="logdlg"><b>Сделки бэктеста</b><div id="logbody"></div><menu><button id="logclear">Очистить</button><button id="logcsv">Скачать CSV</button><button id="logok">Закрыть</button></menu></dialog>
+<dialog id="ndlg"><b>Текст и вид рисунка</b>
+ <textarea id="ntext" rows="3" placeholder="Напишите текст"></textarea>
+ <label>Цвет текста<input type="color" id="ncolor"></label>
+ <label>Размер<select id="nsize"><option>11</option><option>12</option><option>14</option><option>18</option><option>24</option><option>32</option></select></label>
+ <label>Жирный<input type="checkbox" id="nbold"></label>
+ <label>Фон под текстом<input type="checkbox" id="nbg"></label>
+ <label>Цвет фона<input type="color" id="nbgc"></label>
+ <div id="nline"><label>Цвет рисунка<input type="color" id="nlc"></label>
+ <label>Толщина<select id="nlw"><option value="1">тонкая</option><option value="1.5">обычная</option><option value="2">средняя</option><option value="4">толстая</option><option value="7">маркер</option></select></label></div>
+ <div class="pfoot"><span style="margin-right:auto"></span><button id="ncancel">Отмена</button><button id="nok">Ок</button></div></dialog>
 <dialog id="pdlg"><div class="phead"><b id="ptitle">Позиция</b><button id="px" title="Отмена">✕</button></div>
  <div id="ptabs"><button data-tab="args">Аргументы</button><button data-tab="style">Стиль</button><button data-tab="vis">Видимость</button></div>
  <div id="pfields"></div><div id="pinfo"></div>
@@ -83,7 +94,7 @@ const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const TF=[["1м",60,"1min",1],["3м",180,"1min",3],["5м",300,"5min",1],["15м",900,"15min",1],["30м",1800,"30min",1],["45м",2700,"45min",1],["1ч",3600,"1h",1],["2ч",7200,"2h",1],["3ч",10800,"1h",3],["4ч",14400,"4h",1],["Д",86400,"1day",1],["Н",604800,"1week",1],["М",2592000,"1month",1]];
-const TOOLS=[["cursor","↖ Курсор",0],["trend","╱ Тренд",2],["line","⟷ Линия",2],["hline","― Горизонталь",1],["brush","✎ Кисть",0],["rect","▭ Прямоугольник",2],["ellipse","◯ Эллипс",2],["tri","△ Треугольник",3],["fib","≡ Фибоначчи",2],["ruler","📏 Линейка",2],["long","▲ Лонг",1],["short","▼ Шорт",1]];
+const TOOLS=[["cursor","↖ Курсор",0],["trend","╱ Тренд",2],["line","⟷ Линия",2],["hline","― Горизонталь",1],["brush","✎ Кисть",0],["rect","▭ Прямоугольник",2],["ellipse","◯ Эллипс",2],["tri","△ Треугольник",3],["fib","≡ Фибоначчи",2],["ruler","📏 Линейка",2],["long","▲ Лонг",1],["short","▼ Шорт",1],["text","T Текст",1]];
 let symbols=load("symbols",["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","EUR/GBP","XAU/USD","XAG/USD","SPY","QQQ","DIA"]);
 let sym=load("sym","EUR/USD"),tf=load("tf",6),apiKey=load("apikey",""),bars=[],tool="cursor",items=[],draft=null,sel=null,drag=null,reqId=0,full=[],rp=null,log=load("btlog",[]);
 
@@ -176,11 +187,11 @@ function point(e){const r=$("ov").getBoundingClientRect(),x=e.clientX-r.left,y=e
 const storeKey=()=>"draw:"+sym;
 const persist=()=>save(storeKey(),items.filter(i=>!i.bt));
 function setTool(t){tool=t;draft=null;sel=null;$("ov").classList.toggle("draw",t!=="cursor");$("tools").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
-const ICON={cursor:"M12 3v7M12 14v7M3 12h7M14 12h7",trend:"M5 19L19 5M3 21a2 2 0 102-2M19 5a2 2 0 102-2",line:"M2 17L22 7M8 14h.01M16 10h.01",hline:"M2 12h20M12 12h.01",brush:"M4 20c4 0 3-4 6-5l9-11-3-2-8 11c-4 1-1 5-4 7z",rect:"M4 6h16v12H4z",ellipse:"M3 12a9 7 0 1018 0a9 7 0 10-18 0",tri:"M12 4l9 16H3z",fib:"M3 4h18M3 9h18M3 14h18M3 20h18",ruler:"M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2",long:"M3 4h18v16H3zM3 13h18M12 11V6M9 8l3-3 3 3",short:"M3 4h18v16H3zM3 11h18M12 13v5M9 16l3 3 3-3",del:"M9 6h11v12H9l-6-6zM12 9l5 6M17 9l-5 6",clear:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"};
+const ICON={text:"M5 5h14M12 5v15M9 20h6",cursor:"M12 3v7M12 14v7M3 12h7M14 12h7",trend:"M5 19L19 5M3 21a2 2 0 102-2M19 5a2 2 0 102-2",line:"M2 17L22 7M8 14h.01M16 10h.01",hline:"M2 12h20M12 12h.01",brush:"M4 20c4 0 3-4 6-5l9-11-3-2-8 11c-4 1-1 5-4 7z",rect:"M4 6h16v12H4z",ellipse:"M3 12a9 7 0 1018 0a9 7 0 10-18 0",tri:"M12 4l9 16H3z",fib:"M3 4h18M3 9h18M3 14h18M3 20h18",ruler:"M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2",long:"M3 4h18v16H3zM3 13h18M12 11V6M9 8l3-3 3 3",short:"M3 4h18v16H3zM3 11h18M12 13v5M9 16l3 3 3-3",del:"M9 6h11v12H9l-6-6zM12 9l5 6M17 9l-5 6",clear:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"};
 const icon=(b,t,name)=>{b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${ICON[t]}"/></svg>`;b.title=name.replace(/^\S+ /,"")};
 for(const[t,name]of TOOLS){const b=document.createElement("button");icon(b,t,name);b.dataset.t=t;b.onclick=()=>setTool(t);$("tools").append(b)}
 for(const[name,fn]of[["⌫ Удалить",()=>{items=items.filter(i=>i!==sel);sel=null;persist()}],["🗑 Очистить всё",()=>{if(confirm("Удалить все рисунки на "+sym+"?")){items=[];sel=null;persist()}}]]){const b=document.createElement("button");icon(b,name[0]==="⌫"?"del":"clear",name);b.onclick=fn;$("tools").append(b)}
-for(const i of [1,12])$("tools").children[i].before(document.createElement("hr"));
+for(const i of [1,14])$("tools").children[i].before(document.createElement("hr"));
 
 function makePosition(type,a){const i=Math.max(0,Math.round(toLogical(a.t))),last=bars.slice(Math.max(0,i-14),i+1);
  const atr=(last.length?last.reduce((s,b)=>s+b.high-b.low,0)/last.length:a.p*.002)*1.5,d=type==="long"?1:-1;
@@ -192,7 +203,7 @@ $("ov").addEventListener("pointerdown",e=>{
  if(tool==="brush"){draft={type:"brush",pts:[pt]};return}
  if(tool==="long"||tool==="short"){const it=makePosition(tool,a);if(rp)arm(it);items.push(it);persist();setTool("cursor");sel=it;return}
  const need=TOOLS.find(x=>x[0]===tool)[2];
- if(need===1){const it={type:tool,pts:[pt]};items.push(it);persist();setTool("cursor");sel=it;return}
+ if(need===1){const it={type:tool,pts:[pt]};if(tool==="text"){it.note=newNote();e.preventDefault()}items.push(it);persist();setTool("cursor");sel=it;if(it.type==="text")setTimeout(()=>openNote(it,true));return}
  if(!draft)draft={type:tool,pts:[pt,{...pt}]};
  else{draft.pts[draft.pts.length-1]=pt;
   if(draft.pts.length<need)draft.pts.push({...pt});else{const it=draft;items.push(it);persist();setTool("cursor");sel=it}}
@@ -203,9 +214,9 @@ $("ov").addEventListener("pointerup",()=>{if(draft?.type==="brush"){items.push(d
 
 const segDist=(p,a,b,inf)=>{const dx=b.x-a.x,dy=b.y-a.y;let u=((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1);if(!inf)u=Math.max(0,Math.min(1,u));return Math.hypot(p.x-a.x-u*dx,p.y-a.y-u*dy)};
 const inBox=(m,x1,y1,x2,y2)=>m.x>=Math.min(x1,x2)-5&&m.x<=Math.max(x1,x2)+5&&m.y>=Math.min(y1,y2)-5&&m.y<=Math.max(y1,y2)+5;
-function handles(it){const q=it.pts.map(XY);if(it.type==="brush")return[];
+function handles(it){const q=it.pts.map(XY);if(it.type==="brush"||it.type==="text")return[];
  if(it.type==="long"||it.type==="short")return[q[0],q[1],q[2],{x:q[3].x,y:q[0].y}];return q}
-function hit(it,m){if(isPos(it)&&!visible(it))return false;const q=it.pts.map(XY),[a,b]=q;
+function hit(it,m){if(isPos(it)&&!visible(it))return false;if(onNote(it,m))return true;const q=it.pts.map(XY),[a,b]=q;
  switch(it.type){
   case"hline":return Math.abs(m.y-a.y)<7;
   case"trend":case"ruler":return segDist(m,a,b)<7;
@@ -218,16 +229,18 @@ $("wrap").addEventListener("pointerdown",e=>{
  if(e.target.closest("#ptool")||tool!=="cursor"||!bars.length||(rp&&rp.picking))return;const m=point(e);let h=-1;
  if(sel)h=handles(sel).findIndex(p=>Math.hypot(p.x-m.x,p.y-m.y)<(e.pointerType==="touch"?22:10));
  if(h<0)sel=[...items].reverse().find(it=>hit(it,m))||null;
- if(sel){drag={h,m,orig:structuredClone(sel.pts),l:sel.pts.map(p=>toLogical(p.t))};lock(true)}
+ if(sel&&h<0&&sel.type!=="text"&&onNote(sel,m)){drag={note:true,m,dx:sel.note.dx||0,dy:sel.note.dy||0};lock(true)}
+ else if(sel){drag={h,m,orig:structuredClone(sel.pts),l:sel.pts.map(p=>toLogical(p.t))};lock(true)}
 },true);
 addEventListener("pointermove",e=>{if(!drag)return;const c=point(e),isPos=sel.type==="long"||sel.type==="short";
+ if(drag.note){sel.note.dx=drag.dx+c.x-drag.m.x;sel.note.dy=drag.dy+c.y-drag.m.y;return}
  if(drag.h>=0){if(isPos&&drag.h===3)sel.pts[3].t=Math.max(c.t,sel.pts[0].t+TF[tf][1]);
   else if(isPos&&drag.h>0)sel.pts[drag.h].p=c.p;
   else if(isPos){sel.pts[0].p=c.p;sel.pts[0].t=c.t}
   else sel.pts[drag.h]={t:c.t,p:c.p}}
  else{const{a,k}=axis(),dl=(c.x-drag.m.x)/k,dp=c.p-drag.m.p;sel.pts=drag.orig.map((p,i)=>({t:toTime(drag.l[i]+dl),p:p.p+dp}))}});
 addEventListener("pointerup",()=>{if(drag){drag=null;lock(false);persist()}});
-addEventListener("keydown",e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;
+addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(e.key==="Escape")setTool("cursor");
  if((e.key==="Delete"||e.key==="Backspace")&&sel){items=items.filter(i=>i!==sel);sel=null;persist()}});
 
@@ -246,7 +259,7 @@ function calc(it){const[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
 const ctx=$("ov").getContext("2d");
 function seg(a,b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
 function label(t,x,y){ctx.fillStyle=light(colors.bg)?"#131722":"#d1d4dc";ctx.fillText(t,x,y)}
-function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q;ctx.strokeStyle="#4c8dff";ctx.lineWidth=it===sel?2.5:1.5;ctx.fillStyle="rgba(41,98,255,.15)";
+function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q,col=it.style?.color||"#4c8dff",lw=it.style?.width||(it.type==="brush"?2:1.5);ctx.strokeStyle=col;ctx.lineWidth=it===sel?lw+1:lw;ctx.fillStyle=rgba(col,15);ctx.lineCap=ctx.lineJoin="round";
  switch(it.type){
   case"trend":seg(a,b);break;
   case"line":{const dx=b.x-a.x,dy=b.y-a.y,k=1e4/(Math.hypot(dx,dy)||1);seg({x:a.x-dx*k,y:a.y-dy*k},{x:a.x+dx*k,y:a.y+dy*k});break}
@@ -262,6 +275,7 @@ function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel
   case"long":case"short":{const w=q[3].x-a.x;ctx.fillStyle="rgba(38,166,154,.25)";ctx.fillRect(a.x,a.y,w,c.y-a.y);ctx.fillStyle="rgba(239,83,80,.25)";ctx.fillRect(a.x,a.y,w,b.y-a.y);
    ctx.strokeStyle="#d1d4dc";seg(a,{x:q[3].x,y:a.y});label(`${it.type==="long"?"Лонг":"Шорт"}  R:R ${calc(it).rr.toFixed(2)}`, a.x+4,a.y-4);if(it.bt)label(STATE[it.bt.state],a.x+4,a.y+14);break}
  }
+ paintNote(it,q);
  if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}}
 let lastCalc="";
 function frame(){const cv=$("ov"),w=chart.timeScale().width(),h=$("wrap").clientHeight-chart.timeScale().height(),r=devicePixelRatio||1;
@@ -357,7 +371,7 @@ $("rlog").onclick=()=>{pause();showLog();$("logdlg").showModal()};$("logok").onc
 $("logclear").onclick=()=>{if(confirm("Удалить все сделки бэктеста?")){log=[];save("btlog",log);showLog();stats()}};
 $("logcsv").onclick=()=>{const rows=[["Инструмент","ТФ","Тип","Открыта","Закрыта","Вход","Выход","R","$"],...log.map(x=>[x.sym,x.tf,x.side,fmtTime(x.opened),fmtTime(x.closed),x.entry,x.exit,x.r,x.money])];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n")],{type:"text/csv"}));a.download="backtest.csv";a.click()};
-addEventListener("keydown",e=>{if(!rp||/INPUT|SELECT/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
+addEventListener("keydown",e=>{if(!rp||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
  if(e.key==="ArrowRight"&&e.shiftKey){e.preventDefault();play()}else if(e.key==="ArrowRight"){e.preventDefault();pause();step()}});
 
 /* ---------- свойства позиции, как в TradingView ---------- */
@@ -466,11 +480,12 @@ $("ptpl").onchange=()=>{const v=$("ptpl").value;$("ptpl").value="";
  if(v==="save")save("posdef",defaults(pit));
  if(v==="style"){Object.assign(pit.props,STYLE,{priceTags:true,compact:false,fill:true});drawPos()}
  if(v==="del"){removePos(pit);$("pdlg").close()}};
-$("ptset").onclick=()=>{if(isPos(sel))openPos(sel)};$("ptdel").onclick=()=>{if(isPos(sel))removePos(sel)};
+$("ptset").onclick=()=>{if(!sel)return;isPos(sel)?openPos(sel):openNote(sel)};$("ptdel").onclick=()=>{if(sel)removePos(sel)};
 for(const ev of["pointerdown","dblclick"])$("ptool").addEventListener(ev,e=>e.stopPropagation());
-function placeTool(){const t=$("ptool"),on=isPos(sel)&&visible(sel)&&bars.length&&!drag&&tool==="cursor";t.hidden=!on;if(!on)return;
- const q=sel.pts.map(XY),top=Math.min(q[1].y,q[2].y),W=$("wrap").clientWidth;
- t.style.left=Math.max(4,Math.min(W-160,q[0].x))+"px";t.style.top=Math.max(4,top-70)+"px"}
+function placeTool(){const t=$("ptool"),on=!!sel&&items.includes(sel)&&(!isPos(sel)||visible(sel))&&bars.length&&!drag&&tool==="cursor";t.hidden=!on;if(!on)return;
+ const pos=isPos(sel),label=pos?"⚙ Свойства":"Aa Текст и вид",btn=$("ptset");if(btn.textContent!==label)btn.textContent=label;
+ const q=sel.pts.map(XY),top=pos?Math.min(q[1].y,q[2].y)-70:Math.min(...q.map(p=>p.y))-48,W=$("wrap").clientWidth;
+ t.style.left=Math.max(4,Math.min(W-190,Math.min(...q.map(p=>p.x))))+"px";t.style.top=Math.max(4,top)+"px"}
 
 /* поля депозита и риска внизу и окно свойств показывают одни и те же значения */
 for(const k of["dep","risk"]){const d=load("posdef",{});if(d[k])$(k).value=d[k];
@@ -488,6 +503,40 @@ $("wrap").addEventListener("wheel",e=>{const r=$("chart").getBoundingClientRect(
  const el=[...$("chart").querySelector("table tr td:last-child").querySelectorAll("canvas")].pop(),y=r.top+r.height/2;
  const ev=(target,type,cy,buttons)=>target.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:r.right-w/2,clientY:cy,button:0,buttons}));
  ev(el,"mousedown",y,1);ev(document.documentElement,"mousemove",y+Math.sign(dy)*6,1);ev(document.documentElement,"mousemove",y+dy+Math.sign(dy)*6,1);ev(document.documentElement,"mouseup",y+dy,0)},{capture:true,passive:false});
+
+/* ---------- подписи и вид рисунков ---------- */
+const newNote=()=>({text:"",color:light(colors.bg)?"#131722":"#d1d4dc",size:14,bold:false,bg:false,bgColor:"#2962ff",...load("notedef",{})});
+const noteFont=n=>`${n.bold?"bold ":""}${n.size}px system-ui`;
+function paintNote(it,q){const n=it.note;it._box=null;if(!n||!n.text)return;
+ const lines=n.text.split("\n"),lh=n.size*1.3;ctx.save();ctx.font=noteFont(n);
+ const w=Math.max(...lines.map(l=>ctx.measureText(l).width))+12,h=lines.length*lh+6;let x,y;
+ if(it.type==="text"){x=q[0].x;y=q[0].y}
+ else if(it.type==="hline"){x=$("ov").clientWidth-w-8+(n.dx||0);y=q[0].y-h-3+(n.dy||0)}
+ else{x=Math.max(...q.map(p=>p.x))+8+(n.dx||0);y=Math.min(...q.map(p=>p.y))+(n.dy||0)}
+ it._box={x,y,w,h};
+ if(n.bg){ctx.fillStyle=n.bgColor;ctx.beginPath();ctx.roundRect(x,y,w,h,4);ctx.fill()}
+ ctx.fillStyle=n.color;ctx.textBaseline="middle";lines.forEach((l,i)=>ctx.fillText(l,x+6,y+3+lh*(i+.5)));
+ if(it===sel){ctx.strokeStyle="#4c8dff";ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.strokeRect(x,y,w,h)}
+ ctx.restore()}
+const onNote=(it,m)=>{const b=it._box;return!!b&&m.x>=b.x&&m.x<=b.x+b.w&&m.y>=b.y&&m.y<=b.y+b.h};
+let nit=null,nsnap=null,nfresh=false;
+function openNote(it,fresh=false){nit=it;nfresh=fresh;nsnap=structuredClone({note:it.note,style:it.style});
+ if(!it.note)it.note=newNote();
+ const n=it.note,isText=it.type==="text";
+ $("ntext").value=n.text;$("ncolor").value=n.color;$("nsize").value=n.size;$("nbold").checked=n.bold;$("nbg").checked=n.bg;$("nbgc").value=n.bgColor;
+ $("nline").hidden=isText;$("nlc").value=it.style?.color||"#4c8dff";$("nlw").value=it.style?.width||(it.type==="brush"?2:1.5);
+ $("ndlg").showModal();$("ntext").focus()}
+function readNote(){Object.assign(nit.note,{text:$("ntext").value,color:$("ncolor").value,size:+$("nsize").value,bold:$("nbold").checked,bg:$("nbg").checked,bgColor:$("nbgc").value})}
+for(const id of["ntext","ncolor","nsize","nbold","nbg","nbgc"])$(id).oninput=readNote;
+for(const id of["nlc","nlw"])$(id).oninput=()=>nit.style={color:$("nlc").value,width:+$("nlw").value};
+function closeNote(ok){if(!nit)return;const it=nit;nit=null;
+ if(!ok){it.note=nsnap.note;it.style=nsnap.style}else{const{text,dx,dy,...look}=it.note;if(!look.bg)delete look.color;save("notedef",look)}
+ if(it.note&&!it.note.text.trim())delete it.note;
+ if(it.type==="text"&&!it.note){items=items.filter(i=>i!==it);sel=null}
+ persist();$("ndlg").close()}
+$("nok").onclick=()=>closeNote(true);$("ncancel").onclick=()=>closeNote(false);
+$("ndlg").addEventListener("cancel",e=>{e.preventDefault();closeNote(false)});
+$("wrap").addEventListener("dblclick",e=>{if(tool!=="cursor"||!bars.length||e.target.closest("#ptool"))return;const m=point(e),it=[...items].reverse().find(i=>!isPos(i)&&hit(i,m));if(it){sel=it;openNote(it)}});
 
 /* ---------- панель ---------- */
 function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
