@@ -478,6 +478,17 @@ for(const k of["dep","risk"]){const d=load("posdef",{});if(d[k])$(k).value=d[k];
   const it=curPos();if(it){const P=props(it);P[k]=v;if(k==="risk")P.riskType="pct";persist()}}}
 $("pdlg").addEventListener("close",()=>{const d=load("posdef",{});if(d.dep)$("dep").value=d.dep;if(d.risk&&d.riskType!=="usd")$("risk").value=d.risk});
 
+/* колесо над шкалой цены растягивает график по высоте: повторяем штатное перетаскивание шкалы мышью */
+let wheelSum=0;
+$("wrap").addEventListener("wheel",e=>{const r=$("chart").getBoundingClientRect(),w=chart.priceScale("right").width();
+ if(!bars.length||e.clientX<r.right-w||e.clientX>r.right)return;
+ e.preventDefault();e.stopPropagation();wheelSum+=e.deltaY*(e.deltaMode?30:1);
+ if(Math.abs(wheelSum)<12)return;
+ const d=Math.max(-40,Math.min(40,wheelSum*.4)),dy=Math.sign(d)*Math.max(6,Math.abs(d));wheelSum=0;
+ const el=[...$("chart").querySelector("table tr td:last-child").querySelectorAll("canvas")].pop(),y=r.top+r.height/2;
+ const ev=(target,type,cy,buttons)=>target.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:r.right-w/2,clientY:cy,button:0,buttons}));
+ ev(el,"mousedown",y,1);ev(document.documentElement,"mousemove",y+Math.sign(dy)*6,1);ev(document.documentElement,"mousemove",y+dy+Math.sign(dy)*6,1);ev(document.documentElement,"mouseup",y+dy,0)},{capture:true,passive:false});
+
 /* ---------- панель ---------- */
 function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
 function open(){exitReplay();watch();items=load(storeKey(),[]);sel=draft=null;$("cs").value=contract(sym);$("rate").value="";bars=[];series.setData([]);getData()}
