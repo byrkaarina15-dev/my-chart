@@ -53,6 +53,44 @@ body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,
 #scats{display:flex;gap:6px;flex-wrap:wrap}#scats button{border:1px solid #363a45;border-radius:14px;padding:4px 12px}#scats button.on{background:#d1d4dc;color:#131722}
 #slist{height:min(46vh,360px);overflow:auto;margin-top:8px}#slist button{display:flex;gap:10px;width:100%;text-align:left;padding:7px 4px;border-radius:0;border-bottom:1px solid #2a2e39}#slist b{min-width:96px}#slist span{flex:1;color:#787b86}#slist i{font-style:normal}#snote{color:#787b86;font-size:12px;margin:8px 0 0}
 header{flex-wrap:wrap;overflow:visible;height:auto;min-height:44px;padding-top:3px;padding-bottom:3px}
+/* ---------- оформление: цвета каждого стиля меняются здесь ---------- */
+body[data-skin=aurora]{--page:radial-gradient(900px 500px at 0% 0%,#5b2bd655,transparent 60%),radial-gradient(800px 500px at 100% 100%,#00c2b844,transparent 60%),#090a17;
+ --panel:#15172ecc;--solid:#191b36;--line:#8f8cff2e;--text:#e9e8ff;--mut:#9a98c4;--acc:#8b7bff;--acc2:#2ee6c8;--on:#fff}
+body[data-skin=gold]{--page:radial-gradient(700px 420px at 50% -10%,#d4af3733,transparent 65%),#070604;
+ --panel:#12100be6;--solid:#161309;--line:#d4af3744;--text:#f3ead2;--mut:#a3966f;--acc:#f1d37a;--acc2:#a97c1f;--on:#171103}
+body[data-skin=pearl]{--page:radial-gradient(800px 500px at 0% 0%,#ffd3e4aa,transparent 60%),radial-gradient(800px 500px at 100% 100%,#cfd9ffaa,transparent 60%),#f6f2f8;
+ --panel:#ffffffd9;--solid:#ffffff;--line:#8c6fb033;--text:#2d2440;--mut:#857a99;--acc:#7c6cf0;--acc2:#f0719b;--on:#fff}
+body[data-skin]{background:var(--page);color:var(--text);padding:8px;gap:8px;--grad:linear-gradient(135deg,var(--acc),var(--acc2))}
+body[data-skin] :is(header,footer,nav,aside,#rbar,#msg){background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(14px);box-shadow:0 8px 28px #0003}
+body[data-skin] main{gap:8px}body[data-skin] #wrap{border-radius:16px;border:1px solid var(--line);box-shadow:0 8px 28px #0003}
+body[data-skin] header{padding:6px 12px;gap:4px}
+body[data-skin] header::before{content:"✦ Мой терминал";font-weight:800;font-size:15px;letter-spacing:.5px;margin-right:10px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+body[data-skin] :is(button,select){border-radius:10px;transition:background .15s,transform .15s,box-shadow .15s}
+body[data-skin] :is(button,select):hover{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+body[data-skin] button:active{transform:scale(.95)}
+body[data-skin] #sym{border:1px solid var(--line);font-size:15px}body[data-skin] option{background:var(--solid)}
+body[data-skin] #tfs{background:color-mix(in srgb,var(--acc) 9%,transparent);border-radius:12px;padding:2px}
+body[data-skin] #tfs button.on,body[data-skin] nav button.on,body[data-skin] #scats button.on,body[data-skin] :is(#ok,#nok,#pok){background:var(--grad);color:var(--on);box-shadow:0 4px 16px color-mix(in srgb,var(--acc) 45%,transparent)}
+body[data-skin] .sep,body[data-skin] nav hr{background:var(--line);border-color:var(--line)}
+body[data-skin] nav button:not(.on):hover{transform:translateX(2px)}
+body[data-skin] #mode{border-color:var(--acc);color:var(--acc)}
+body[data-skin] aside{padding:10px 8px}body[data-skin] aside h4{color:var(--mut);text-transform:uppercase;font-size:11px;letter-spacing:1.5px}
+body[data-skin] aside div{border-radius:10px;margin:2px 0;border-left:3px solid transparent;transition:.15s}
+body[data-skin] aside div:hover{background:color-mix(in srgb,var(--acc) 12%,transparent);transform:translateX(3px)}
+body[data-skin] aside div.on{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 30%,transparent),transparent);border-left-color:var(--acc);font-weight:700}
+body[data-skin] input{border-color:var(--line);border-radius:10px}body[data-skin] input:focus{outline:2px solid var(--acc);outline-offset:1px}
+body[data-skin] :is(#rbuy,#rsell){color:#fff;font-weight:700;padding:6px 16px}body[data-skin] #rbuy{background:linear-gradient(135deg,#14b892,#067a63)}body[data-skin] #rsell{background:linear-gradient(135deg,#ff5a6e,#c41f45)}
+body[data-skin] dialog{background:var(--solid);color:var(--text);border:1px solid var(--line);border-radius:20px;box-shadow:0 30px 80px #0008}
+body[data-skin] dialog[open]{animation:pop .18s ease-out}body[data-skin] dialog::backdrop{backdrop-filter:blur(5px);background:#0006}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@media(min-width:701px){body[data-skin] nav button{flex:0 1 34px;min-height:24px}body[data-skin] nav hr{margin:2px 0}}
+body[data-skin=pearl] #msg{color:#9a5b00}
+body[data-skin] :is(#ntext,#ssearch){background:transparent;color:var(--text);border-color:var(--line)}
+body[data-skin] :is(#ptabs,#slist button,#logbody td,#logbody th){border-color:var(--line)}body[data-skin] #ptabs button.on{color:var(--text);border-bottom-color:var(--acc)}
+body[data-skin] :is(#snote,#slist span,#pinfo,#pdlg h4){color:var(--mut)}
+body[data-skin] #ptool{background:var(--solid);color:var(--text);border-color:var(--line);border-radius:14px;box-shadow:0 8px 24px #0005}
+#skins{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}#skins button{border:1px solid #8886;padding:10px 6px;font-weight:600}
+@media(max-width:700px){body[data-skin]{padding:4px;gap:4px}header{flex-wrap:nowrap!important;overflow-x:auto!important}body[data-skin] header::before{display:none}body[data-skin] main{gap:4px}}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
@@ -657,6 +695,19 @@ $("auto").checked=load("auto",true);$("auto").onchange=()=>{save("auto",$("auto"
 setInterval(tick,20000);
 function active(){lastActive=Date.now();if(idle){idle=false;$("msg").textContent="";tick()}}
 for(const ev of["pointermove","pointerdown","keydown","wheel","touchstart"])addEventListener(ev,active,{capture:true,passive:true});document.addEventListener("visibilitychange",tick);
+/* ---------- стили сайта ---------- */
+const SKINS={aurora:["Аврора",theme("#2ee6c8","#ff5c8a","#0f1124","#1b1e38"),"linear-gradient(135deg,#8b7bff,#2ee6c8)","#fff"],
+ gold:["Чёрное золото",theme("#d4af37","#6f6a5f","#0c0b09","#1a1813"),"linear-gradient(135deg,#f1d37a,#a97c1f)","#171103"],
+ pearl:["Перламутр",theme("#7c6cf0","#f0719b","#fffdfb","#f0ebf4"),"linear-gradient(135deg,#ffd3e4,#cfd9ff)","#2d2440"],
+ classic:["Как было",null,"#131722","#d1d4dc"]};
+function setSkin(k,paint){if(paint){if((document.body.dataset.skin||"classic")==="classic")save("oldcolors",colors);
+  colors={...(SKINS[k][1]||load("oldcolors",DEF))};save("colors",colors);for(const x in DEF)$("c_"+x).value=colors[x];applyColors()}
+ if(k==="classic")delete document.body.dataset.skin;else document.body.dataset.skin=k;save("skin",k)}
+{const box=document.createElement("div"),h=document.createElement("b");box.id="skins";h.textContent="Оформление сайта";
+ for(const[k,[name,,bg,fg]]of Object.entries(SKINS)){const b=document.createElement("button");b.textContent=name;b.style.cssText=`background:${bg};color:${fg}`;b.onclick=()=>setSkin(k,true);box.append(b)}
+ $("fields").prepend(h,box)}
+const skin=load("skin",null);if(skin&&SKINS[skin])setSkin(skin,false);else setSkin("aurora",true);
+
 applyMode();applyColors();fillSymbols();setTool("cursor");open();frame();
 if(ghToken){syncState("… Синхронизация");sync()}
 </script></body></html>
