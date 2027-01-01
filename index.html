@@ -55,7 +55,7 @@ body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,
  <span id="tfs"></span><i class="sep"></i>
  <button id="mode"></button><button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
  <label><input type="checkbox" id="auto"> авто 20с</label>
- <button id="replay">⏮ Бэктест</button><button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="key">API-ключ</button>
+ <button id="replay">⏮ Бэктест</button><button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="sync">⇅ Синхронизация</button><button id="key">API-ключ</button>
 </header>
 <div id="msg"></div>
 <div id="rbar" hidden><b id="rtime"></b><button id="rplay">▶ Пуск</button><button id="rstep" title="Следующая свеча (→)">⏭ Свеча</button>
@@ -185,7 +185,10 @@ function point(e){const r=$("ov").getBoundingClientRect(),x=e.clientX-r.left,y=e
 
 /* ---------- инструменты ---------- */
 const storeKey=()=>"draw:"+sym;
-const persist=()=>save(storeKey(),items.filter(i=>!i.bt));
+const clean=a=>JSON.stringify(a,(k,v)=>k==="_box"?undefined:v);
+// время изменения ставим только если рисунки правда поменялись, иначе простой клик перебил бы правки с другого устройства
+function persist(){const now=items.filter(i=>!i.bt);if(clean(now)===clean(load(storeKey(),[])))return;
+ save(storeKey(),JSON.parse(clean(now)));save("drawt:"+sym,Date.now());syncSoon()}
 function setTool(t){tool=t;draft=null;sel=null;$("ov").classList.toggle("draw",t!=="cursor");$("tools").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
 const ICON={text:"M5 5h14M12 5v15M9 20h6",cursor:"M12 3v7M12 14v7M3 12h7M14 12h7",trend:"M5 19L19 5M3 21a2 2 0 102-2M19 5a2 2 0 102-2",line:"M2 17L22 7M8 14h.01M16 10h.01",hline:"M2 12h20M12 12h.01",brush:"M19 3a2 2 0 012 2l-8 10-4-4zM9 12c-3 0-4 2-4 4s0 3-2 5c6 1 10-2 10-5z",rect:"M4 6h16v12H4z",ellipse:"M3 12a9 7 0 1018 0a9 7 0 10-18 0",tri:"M12 4l9 16H3z",fib:"M3 4h18M3 9h18M3 14h18M3 20h18",ruler:"M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2",long:"M3 4h18v16H3zM3 13h18M12 11V6M9 8l3-3 3 3",short:"M3 4h18v16H3zM3 11h18M12 13v5M9 16l3 3 3-3",del:"M9 6h11v12H9l-6-6zM12 9l5 6M17 9l-5 6",clear:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"};
 const icon=(b,t,name)=>{b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${ICON[t]}"/></svg>`;b.title=name.replace(/^\S+ /,"")};
@@ -543,6 +546,44 @@ $("nok").onclick=()=>closeNote(true);$("ncancel").onclick=()=>closeNote(false);
 $("ndlg").addEventListener("cancel",e=>{e.preventDefault();closeNote(false)});
 $("wrap").addEventListener("dblclick",e=>{if(tool!=="cursor"||!bars.length||e.target.closest("#ptool"))return;const m=point(e),it=[...items].reverse().find(i=>!isPos(i)&&hit(i,m));if(it){sel=it;openNote(it)}});
 
+/* ---------- синхронизация рисунков через скрытый GitHub Gist ---------- */
+const GFILE="my-chart.json";let ghToken=load("ghtoken",""),gistId=load("gistid",""),syncing=false,again=false,syncTimer=0;
+function syncSoon(ms=2000){if(!ghToken)return;clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
+async function gh(path,opt={}){const r=await fetch("https://api.github.com"+path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+ghToken,Accept:"application/vnd.github+json"}});
+ if(!r.ok){const e=new Error(r.status===401?"ключ GitHub не подходит или истёк":r.status===403||r.status===404?"нет доступа: у ключа должна быть галочка gist":"GitHub ответил "+r.status);e.status=r.status;throw e}return r.json()}
+async function findGist(){for(let p=1;p<=5;p++){const list=await gh("/gists?per_page=100&page="+p),g=list.find(x=>x.files[GFILE]);if(g)return g.id;if(list.length<100)break}return""}
+const busy=()=>!!(drag||draft||document.querySelector("dialog[open]"));
+const syncState=(t,title="")=>{$("sync").textContent=t;$("sync").title=title};
+async function sync(){if(!ghToken)return;if(syncing){again=true;return}if(busy())return syncSoon(3000);syncing=true;
+ try{if(!gistId){gistId=await findGist();save("gistid",gistId)}
+  let remote={draw:{},symbols:[]};
+  if(gistId){let g;try{g=await gh("/gists/"+gistId)}catch(e){if(e.status===404){gistId="";save("gistid","");again=true}throw e}
+   const f=g.files[GFILE];if(f)remote={...remote,...JSON.parse(f.truncated?await(await fetch(f.raw_url,{cache:"no-store"})).text():f.content)}}
+  if(busy()){syncSoon(3000);return}
+  let upload=!gistId,changedHere=false;
+  const names=new Set([...Object.keys(remote.draw),...Object.keys(localStorage).filter(k=>k.startsWith("draw:")).map(k=>k.slice(5))]);
+  for(const n of names){const lt=load("drawt:"+n,0),L=load("draw:"+n,null),R=remote.draw[n];
+   const put=(a,t)=>{save("draw:"+n,a);save("drawt:"+n,t);if(n===sym)changedHere=true};
+   if(R&&!load("synced:"+n,false)&&L?.length){ // первое подключение устройства: объединяем, ничего не теряем
+    const have=new Set(R.items.map(clean)),all=[...R.items,...L.filter(i=>!have.has(clean(i)))],t=Date.now();put(all,t);remote.draw[n]={t,items:all};upload=true}
+   else if(R&&R.t>lt)put(R.items,R.t);
+   else if(L&&(L.length||R)&&(!R||lt>R.t)){const t=lt||Date.now();save("drawt:"+n,t);remote.draw[n]={t,items:L};upload=true}}
+  const all=[...new Set([...symbols,...remote.symbols])];
+  if(all.length!==symbols.length){symbols=all;save("symbols",symbols);fillSymbols()}
+  if(all.length!==remote.symbols.length){remote.symbols=all;upload=true}
+  if(changedHere){items=[...load(storeKey(),[]),...items.filter(i=>i.bt)];sel=null}
+  if(upload){const body={files:{[GFILE]:{content:JSON.stringify(remote)}}};
+   if(gistId)await gh("/gists/"+gistId,{method:"PATCH",body:JSON.stringify(body)});
+   else{gistId=(await gh("/gists",{method:"POST",body:JSON.stringify({...body,public:false,description:"Рисунки my-chart"})})).id;save("gistid",gistId)}}
+  for(const n of names)save("synced:"+n,true);
+  syncState("✓ Синхронизация","Обновлено "+new Date().toLocaleTimeString("ru-RU"))
+ }catch(e){syncState("⚠ Синхронизация",e.message);$("msg").textContent="Синхронизация: "+e.message}
+ finally{syncing=false;if(again){again=false;syncSoon(500)}}}
+$("sync").onclick=()=>{const k=prompt("Ключ GitHub с галочкой gist (хранится только в этом браузере). Пустое поле отключит синхронизацию.",ghToken);if(k===null)return;
+ ghToken=k.trim();gistId="";Object.keys(localStorage).filter(k=>k.startsWith("synced:")).forEach(k=>localStorage.removeItem(k));save("ghtoken",ghToken);save("gistid","");syncState(ghToken?"… Синхронизация":"⇅ Синхронизация");sync()};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncSoon(200);else if(syncTimer){clearTimeout(syncTimer);sync()}});
+setInterval(()=>{if(!document.hidden)sync()},60000);
+
 /* ---------- панель ---------- */
 function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
 function open(){exitReplay();watch();items=load(storeKey(),[]);sel=draft=null;$("cs").value=contract(sym);$("rate").value="";bars=[];series.setData([]);getData()}
@@ -577,4 +618,5 @@ setInterval(tick,20000);
 function active(){lastActive=Date.now();if(idle){idle=false;$("msg").textContent="";tick()}}
 for(const ev of["pointermove","pointerdown","keydown","wheel","touchstart"])addEventListener(ev,active,{capture:true,passive:true});document.addEventListener("visibilitychange",tick);
 applyMode();applyColors();fillSymbols();setTool("cursor");open();frame();
+if(ghToken){syncState("… Синхронизация");sync()}
 </script></body></html>
