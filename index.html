@@ -504,6 +504,11 @@ $("wrap").addEventListener("wheel",e=>{const r=$("chart").getBoundingClientRect(
  const ev=(target,type,cy,buttons)=>target.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:r.right-w/2,clientY:cy,button:0,buttons}));
  ev(el,"mousedown",y,1);ev(document.documentElement,"mousemove",y+Math.sign(dy)*6,1);ev(document.documentElement,"mousemove",y+dy+Math.sign(dy)*6,1);ev(document.documentElement,"mouseup",y+dy,0)},{capture:true,passive:false});
 
+/* при включённой кисти и других инструментах колесо и тачпад по-прежнему меняют масштаб */
+$("ov").addEventListener("wheel",e=>{e.preventDefault();
+ const el=[...$("chart").querySelector("table tr td:nth-child(2)").querySelectorAll("canvas")].pop();
+ el.dispatchEvent(new WheelEvent("wheel",{bubbles:true,cancelable:true,clientX:e.clientX,clientY:e.clientY,deltaX:e.deltaX,deltaY:e.deltaY,deltaMode:e.deltaMode,ctrlKey:e.ctrlKey,shiftKey:e.shiftKey}))},{passive:false});
+
 /* ---------- подписи и вид рисунков ---------- */
 const newNote=()=>({text:"",color:light(colors.bg)?"#131722":"#d1d4dc",size:14,bold:false,bg:false,bgColor:"#2962ff",...load("notedef",{})});
 const noteFont=n=>`${n.bold?"bold ":""}${n.size}px system-ui`;
