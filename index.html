@@ -49,6 +49,10 @@ body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,
 .pfoot{display:flex;gap:8px;margin-top:14px}#ptpl{margin-right:auto;border:1px solid #363a45}#pcancel{border:1px solid #787b86}#pok{background:#d1d4dc;color:#131722;padding:5px 18px}
 #ptool{position:absolute;z-index:7;display:flex;gap:2px;background:#1e222d;border:1px solid #363a45;border-radius:6px;padding:2px;color:#d1d4dc}#ptool[hidden]{display:none}
 #ndlg{width:min(360px,94vw)}#ndlg label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}#ntext{width:100%;box-sizing:border-box;margin:10px 0;background:#131722;color:#d1d4dc;border:1px solid #363a45;border-radius:6px;padding:8px;font:14px system-ui}#ncancel{border:1px solid #787b86}#nok{background:#d1d4dc;color:#131722;padding:5px 18px}
+#sdlg{width:min(440px,94vw)}#ssearch{width:100%;box-sizing:border-box;margin:10px 0;background:#131722;color:#d1d4dc;border:1px solid #363a45;border-radius:6px;padding:8px;font:14px system-ui}
+#scats{display:flex;gap:6px;flex-wrap:wrap}#scats button{border:1px solid #363a45;border-radius:14px;padding:4px 12px}#scats button.on{background:#d1d4dc;color:#131722}
+#slist{height:min(46vh,360px);overflow:auto;margin-top:8px}#slist button{display:flex;gap:10px;width:100%;text-align:left;padding:7px 4px;border-radius:0;border-bottom:1px solid #2a2e39}#slist b{min-width:96px}#slist span{flex:1;color:#787b86}#slist i{font-style:normal}#snote{color:#787b86;font-size:12px;margin:8px 0 0}
+header{flex-wrap:wrap;overflow:visible;height:auto;min-height:44px;padding-top:3px;padding-bottom:3px}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
@@ -66,6 +70,8 @@ body.tv #tvbox{display:block}body.tv :is(#tools,#ov,#legend,footer,#cfg,#reload,
 <dialog id="dlg"><b>Настройки графика</b><div id="fields"></div>
  <menu><button id="reset">По умолчанию</button><button id="ok">Готово</button></menu></dialog>
 <dialog id="logdlg"><b>Сделки бэктеста</b><div id="logbody"></div><menu><button id="logclear">Очистить</button><button id="logcsv">Скачать CSV</button><button id="logok">Закрыть</button></menu></dialog>
+<dialog id="sdlg"><div class="phead"><b>Найти котировку</b><button id="sclose">✕</button></div>
+ <input id="ssearch" placeholder="Поиск: EUR, BTC, золото…" autocomplete="off"><div id="scats"></div><div id="slist"></div><p id="snote"></p></dialog>
 <dialog id="ndlg"><b>Текст и вид рисунка</b>
  <textarea id="ntext" rows="3" placeholder="Напишите текст"></textarea>
  <label>Цвет текста<input type="color" id="ncolor"></label>
@@ -114,7 +120,11 @@ function group(a,n){if(n===1)return a;const step=TF[tf][1],out=[];for(const b of
 const shown=t=>TF[tf][1]>=86400?t:t-new Date(t*1000).getTimezoneOffset()*60;
 /* форекс и металлы закрыты с пт 17:00 до вс 17:00 по Нью-Йорку, а также на Рождество и Новый год */
 const nyFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",hourCycle:"h23"});
-function marketOpen(t){const step=TF[tf][1];if(!sym.includes("/")||/^(BTC|ETH)/.test(sym)||step>86400)return true;
+const FIAT=new Set("USD EUR GBP JPY CHF AUD CAD NZD CNY CNH HKD SGD SEK NOK DKK PLN CZK HUF RON MDL BGN TRY RUB UAH KZT GEL AMD AZN BYN ILS AED SAR QAR KWD BHD OMR JOD EGP ZAR NGN KES GHS MAD TND DZD INR PKR BDT LKR NPR THB VND IDR MYR PHP KRW TWD MXN BRL ARS CLP COP PEN UYU ISK RSD ALL MKD BAM HRK".split(" "));
+const isMetal=s=>/^X(AU|AG|PT|PD)\//.test(s),isCrypto=s=>{const[base,q]=s.split("/");return!!q&&!isMetal(s)&&!FIAT.has(base)&&CRYPTO.has(base)};
+const CRYPTO=new Set("BTC ETH SOL XRP BNB ADA DOGE LTC DOT AVAX LINK TRX BCH XLM ATOM UNI TON SHIB PEPE NEAR APT SUI ARB OP ETC FIL ICP HBAR XMR AAVE MATIC POL USDT USDC".split(" "));
+for(const x of load("crypto",[]))CRYPTO.add(x);
+function marketOpen(t){const step=TF[tf][1];if(!sym.includes("/")||isCrypto(sym)||step>86400)return true;
  let d;if(step===86400)d=new Date(t*1000);
  else{const p=Object.fromEntries(nyFmt.formatToParts(t*1000).map(x=>[x.type,+x.value]));d=new Date(Date.UTC(p.year,p.month-1,p.day,p.hour+7))} // торговый день начинается в 17:00
  const w=d.getUTCDay(),md=(d.getUTCMonth()+1)*100+d.getUTCDate();return w!==0&&w!==6&&md!==1225&&md!==101}
@@ -122,11 +132,12 @@ function marketOpen(t){const step=TF[tf][1];if(!sym.includes("/")||/^(BTC|ETH)/.
 let tvMode=load("tvmode",false),tvShown="";
 const TVTF=["1","3","5","15","30","45","60","120","180","240","D","W","M"];
 const TVSYM={SPY:"AMEX:SPY",QQQ:"NASDAQ:QQQ",DIA:"AMEX:DIA"};
+const tvName=x=>TVSYM[x]||(isCrypto(x)?x.replace("/",""):x.includes("/")?"OANDA:"+x.replace("/",""):x);
 function showTV(){const key=sym+"|"+tf;if(key===tvShown)return;tvShown=key;
  const box=document.createElement("div");box.className="tradingview-widget-container";box.style.cssText="height:100%;width:100%";
  const w=document.createElement("div");w.className="tradingview-widget-container__widget";w.style.cssText="height:100%;width:100%";
  const sc=document.createElement("script");sc.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";sc.async=true;
- sc.textContent=JSON.stringify({autosize:true,symbol:TVSYM[sym]||(sym.includes("/")?"OANDA:"+sym.replace("/",""):sym),interval:TVTF[tf],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,theme:light(colors.bg)?"light":"dark",style:"1",locale:"ru",hide_side_toolbar:false,allow_symbol_change:true,watchlist:symbols.map(x=>TVSYM[x]||(x.includes("/")?"OANDA:"+x.replace("/",""):x))});
+ sc.textContent=JSON.stringify({autosize:true,symbol:tvName(sym),interval:TVTF[tf],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,theme:light(colors.bg)?"light":"dark",style:"1",locale:"ru",hide_side_toolbar:false,allow_symbol_change:true,watchlist:symbols.map(tvName)});
  box.append(w,sc);$("tvbox").replaceChildren(box)}
 function applyMode(){document.body.classList.toggle("tv",tvMode);$("mode").textContent=tvMode?"← Мой график":"TradingView"}
 $("mode").onclick=()=>{exitReplay();tvMode=!tvMode;save("tvmode",tvMode);applyMode();tvShown="";$("tvbox").replaceChildren();draft=sel=null;bars=[];series.setData([]);getData()};
@@ -248,7 +259,7 @@ addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
  if((e.key==="Delete"||e.key==="Backspace")&&sel){items=items.filter(i=>i!==sel);sel=null;persist()}});
 
 /* ---------- расчёт лота ---------- */
-const contract=s=>s.startsWith("XAU")?100:s.startsWith("XAG")?5000:s.includes("/")?100000:1;
+const contract=s=>s.startsWith("XAU")?100:s.startsWith("XAG")?5000:s.startsWith("XPT")||s.startsWith("XPD")?100:isCrypto(s)?1:s.includes("/")?100000:1;
 function calc(it){const[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
  const rate=+$("rate").value||(!quote||quote==="USD"?1:base==="USD"?1/e:0);
  const sd=Math.abs(e-sl),td=Math.abs(tp-e),rr=td/sd;
@@ -380,7 +391,7 @@ addEventListener("keydown",e=>{if(!rp||/INPUT|SELECT|TEXTAREA/.test(e.target.tag
 /* ---------- свойства позиции, как в TradingView ---------- */
 const STYLE={stopColor:"#f23645",targetColor:"#089981",lineColor:"#9598a1",textColor:"#ffffff",alpha:20,font:12,stats:true};
 const isPos=i=>!!i&&(i.type==="long"||i.type==="short");
-const pipSize=()=>{const[base,q]=sym.split("/");return!q?.01:q==="JPY"||base==="XAU"?(base==="XAU"?.1:.01):base==="XAG"?.01:.0001};
+const pipSize=()=>{if(isCrypto(sym)){const p=bars.at(-1)?.close||1;return p>500?1:p>20?.01:.0001}const[base,q]=sym.split("/");return!q?.01:q==="JPY"||base==="XAU"?(base==="XAU"?.1:.01):base==="XAG"?.01:.0001};
 function props(it){if(!it.props){const d=load("posdef",{});it.props={dep:+$("dep").value||1000,risk:+$("risk").value||1,riskType:"pct",lev:100,cs:+$("cs").value||contract(sym),...STYLE,...d}}return it.props}
 const rgba=(hex,a)=>{const n=parseInt(hex.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a/100})`};
 function metrics(it){const P=props(it),[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
@@ -435,7 +446,7 @@ function paintPos(it){const P=props(it),q=it.pts.map(XY),[a,b,c]=q,x2=q[3].x,w=x
  const t=p.toFixed(d),tw=ctx.measureText(t).width+8;ctx.fillStyle=bg;ctx.fillRect(x2+4,y-P.font/2-3,tw,P.font+6);ctx.fillStyle=P.textColor;ctx.fillText(t,x2+8,y+P.font/2-2)}
  ctx.font="12px system-ui"}
 let pit=null,psnap=null,ptab="args";
-const tickSize=()=>sym.includes("JPY")||sym.startsWith("X")||!sym.includes("/")?(sym.includes("JPY")?.001:.01):.00001;
+const tickSize=()=>isCrypto(sym)?10**-decimals(bars.at(-1)?.close||1):sym.includes("JPY")||sym.startsWith("X")||!sym.includes("/")?(sym.includes("JPY")?.001:.01):.00001;
 const VIS=[["min","Минуты"],["hour","Часы"],["day","Дни"],["week","Недели"],["month","Месяцы"]];
 const tfGroup=()=>{const s=TF[tf][1];return s<3600?"min":s<86400?"hour":s===86400?"day":s===604800?"week":"month"};
 const visible=it=>!(it.props&&it.props.hide&&it.props.hide[tfGroup()]);
@@ -588,7 +599,36 @@ setInterval(()=>{if(!document.hidden)sync()},60000);
 function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
 function open(){exitReplay();watch();items=load(storeKey(),[]);sel=draft=null;$("cs").value=contract(sym);$("rate").value="";bars=[];series.setData([]);getData()}
 $("sym").onchange=e=>{sym=e.target.value;save("sym",sym);open()};
-$("add").onclick=()=>{const s=prompt("Символ Twelve Data, например EUR/JPY")?.trim().toUpperCase();if(!s)return;if(!symbols.includes(s))symbols.push(s);sym=s;save("symbols",symbols);save("sym",sym);fillSymbols();open()};
+/* выбор котировки по категориям */
+const CATS=[["fx","Валюта"],["crypto","Крипта"],["metal","Металлы"],["index","Индексы"]];
+const FIXED={
+ metal:[["XAU/USD","Золото"],["XAG/USD","Серебро"],["XPT/USD","Платина"],["XPD/USD","Палладий"],["XAU/EUR","Золото в евро"],["XAG/EUR","Серебро в евро"]],
+ index:[["SPY","S&P 500 (фонд)"],["QQQ","Nasdaq 100 (фонд)"],["DIA","Dow Jones (фонд)"],["IWM","Russell 2000 (фонд)"],["VGK","Европа (фонд)"],["EWG","Германия (фонд)"],["EWU","Британия (фонд)"],["EWJ","Япония (фонд)"],["FXI","Китай, крупные компании (фонд)"],["INDA","Индия (фонд)"],["EEM","Развивающиеся рынки (фонд)"],["VIXY","Волатильность VIX (фонд)"]],
+ // запасные списки, если полный каталог не загрузился
+ fx:"EUR/USD GBP/USD USD/JPY USD/CHF AUD/USD USD/CAD NZD/USD EUR/GBP EUR/JPY GBP/JPY EUR/CHF AUD/JPY EUR/AUD GBP/CHF".split(" ").map(x=>[x,""]),
+ crypto:"BTC/USD ETH/USD SOL/USD XRP/USD BNB/USD ADA/USD DOGE/USD LTC/USD DOT/USD AVAX/USD LINK/USD TRX/USD".split(" ").map(x=>[x,""])};
+const FIRST=[...FIXED.fx,...FIXED.crypto].map(x=>x[0]);
+const full_={};let cat="fx";
+async function loadCat(c){if(c!=="fx"&&c!=="crypto"||full_[c])return;
+ try{const j=await(await fetch("https://api.twelvedata.com/"+(c==="fx"?"forex_pairs":"cryptocurrencies"))).json();
+  let list=j.data.map(x=>[x.symbol,c==="fx"?[x.currency_base,x.currency_quote].join(" / "):x.currency_base]);
+  if(c==="crypto")list=list.filter(x=>x[0].endsWith("/USD"));
+  const rank=x=>{const i=FIRST.indexOf(x[0]);return i<0?999:i};
+  if(list.length){full_[c]=list.sort((a,b)=>rank(a)-rank(b)||a[0].localeCompare(b[0]));if($("sdlg").open&&cat===c)drawList()}
+ }catch{}}
+function pick(s){if(cat==="crypto"){const base=s.split("/")[0];if(!CRYPTO.has(base)){CRYPTO.add(base);save("crypto",[...load("crypto",[]),base])}}
+ if(!symbols.includes(s)){symbols.push(s);save("symbols",symbols);syncSoon()}
+ sym=s;save("sym",sym);$("sdlg").close();fillSymbols();open()}
+function drawList(){const q=$("ssearch").value.trim().toUpperCase(),list=full_[cat]||FIXED[cat],found=list.filter(([s,n])=>!q||s.includes(q)||s.replace("/","").includes(q)||n.toUpperCase().includes(q));
+ [...$("scats").children].forEach(b=>b.classList.toggle("on",b.dataset.c===cat));
+ const row=(s,name,mark)=>{const b=document.createElement("button"),t=document.createElement("b"),n=document.createElement("span"),m=document.createElement("i");t.textContent=s;n.textContent=name;m.textContent=mark;b.append(t,n,m);b.onclick=()=>pick(s);return b};
+ const rows=found.slice(0,200).map(([s,n])=>row(s,n,symbols.includes(s)?"✓":"+"));
+ if(q&&!found.some(x=>x[0]===q))rows.push(row(q,"добавить как есть","+"));
+ $("slist").replaceChildren(...rows);
+ $("snote").textContent=cat==="index"?"Сами индексы на бесплатном тарифе обычно недоступны, поэтому здесь фонды, повторяющие их. Цена фонда отличается от цены индекса.":cat==="metal"?"Кроме золота, металлы могут требовать платный тариф.":found.length>200?"Показаны первые 200 из "+found.length+". Уточните поиск.":""}
+$("add").onclick=()=>{$("ssearch").value="";drawList();$("sdlg").showModal();loadCat(cat)};
+for(const[c,n]of CATS){const b=document.createElement("button");b.textContent=n;b.dataset.c=c;b.onclick=()=>{cat=c;drawList();loadCat(c)};$("scats").append(b)}
+$("ssearch").oninput=drawList;$("sclose").onclick=()=>$("sdlg").close();
 TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.classList.toggle("on",i===tf);b.onclick=()=>{pause();if(rp&&rp.picking)exitReplay();tf=i;save("tf",i);[...$("tfs").children].forEach((x,j)=>x.classList.toggle("on",j===i));draft=null;bars=[];series.setData([]);getData()};$("tfs").append(b," ")});
 $("key").onclick=()=>{const k=prompt("Ключ с twelvedata.com (хранится только в этом браузере)",apiKey);if(k===null)return;apiKey=k.trim();save("apikey",apiKey);getData()};
 $("reload").onclick=()=>{pause();getData(false)};
