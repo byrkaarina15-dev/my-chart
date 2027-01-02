@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Мой график</title>
+<title>Мой график</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Терминал">
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#2a2e39;color:#d1d4dc;font:13px -apple-system,system-ui,"Trebuchet MS",sans-serif}
@@ -91,13 +91,73 @@ body[data-skin] :is(#snote,#slist span,#pinfo,#pdlg h4){color:var(--mut)}
 body[data-skin] #ptool{background:var(--solid);color:var(--text);border-color:var(--line);border-radius:14px;box-shadow:0 8px 24px #0005}
 #skins{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}#skins button{border:1px solid #8886;padding:10px 6px;font-weight:600}
 @media(max-width:700px){body[data-skin]{padding:4px;gap:4px}header{flex-wrap:nowrap!important;overflow-x:auto!important}body[data-skin] header::before{display:none}body[data-skin] main{gap:4px}}
+/* футер переносится, без полосы прокрутки */
+@media(min-width:701px){body[data-skin] footer{flex-wrap:wrap;overflow:visible;row-gap:6px}body[data-skin] #calc{white-space:normal;flex:1 1 320px}}
+/* Шалфей: всё круглое, мягкие «таблетки» */
+body[data-skin=sage]{--page:linear-gradient(160deg,#e7eee3,#d5e0d2);--panel:#f7f9f3;--solid:#f7f9f3;--line:#6d87642b;--text:#2f3b2c;--mut:#75856f;--acc:#5f7f57;--acc2:#8aa57a;--on:#fff}
+body[data-skin=sage] :is(header,footer,nav,aside,#rbar,#msg){border-radius:26px;box-shadow:0 6px 20px #4a63421f}
+body[data-skin=sage] #wrap{border-radius:26px}body[data-skin=sage] :is(button,select,input){border-radius:999px}
+body[data-skin=sage] header button:not(.on),body[data-skin=sage] #sym{background:#e9efe3}
+body[data-skin=sage] #tfs button{background:transparent!important}body[data-skin=sage] #tfs button.on{background:var(--grad)!important}
+body[data-skin=sage] footer input{background:#fff;border:1px solid var(--line);padding:6px 12px}
+body[data-skin=sage] nav button{width:36px}body[data-skin=sage] aside div{border-left:0;border-radius:999px;padding:8px 16px}
+body[data-skin=sage] aside div.on{background:var(--grad);color:#fff}
+body[data-skin=sage] dialog{border-radius:28px;padding:22px}body[data-skin=sage] #ntext{border-radius:18px}
+/* Латте: тёплый крем, выпуклые кнопки и утопленные поля */
+body[data-skin=latte]{--page:#e9ddcf;--panel:#f3ebe0;--solid:#f3ebe0;--line:#a0785018;--text:#4a3527;--mut:#9a8272;--acc:#a4693f;--acc2:#7a4a2b;--on:#fff8ef}
+body[data-skin=latte] :is(header,footer,nav,aside,#rbar,#msg,#wrap){box-shadow:6px 6px 16px #b9a48e77,-5px -5px 14px #fffaf2cc}
+body[data-skin=latte] :is(header,footer) :is(button:not(.on),select),body[data-skin=latte] dialog button:not(.on,#ok,#nok,#pok){background:#f3ebe0;box-shadow:3px 3px 7px #b9a48e88,-3px -3px 7px #fffaf2}
+body[data-skin=latte] :is(header,footer) button:active{box-shadow:inset 3px 3px 7px #b9a48e88,inset -3px -3px 7px #fffaf2}
+body[data-skin=latte] :is(input:not([type=color],[type=checkbox]),textarea,dialog select){background:#eee4d6!important;border:0;box-shadow:inset 3px 3px 6px #bfa99199,inset -3px -3px 6px #fffaf2}
+body[data-skin=latte] #tfs{background:#eee4d6;box-shadow:inset 3px 3px 6px #bfa99177,inset -3px -3px 6px #fffaf2}
+body[data-skin=latte] #tfs button{box-shadow:none!important;background:transparent}body[data-skin=latte] #tfs button.on{background:var(--grad);box-shadow:2px 3px 8px #7a4a2b66!important}
+body[data-skin=latte] aside div.on{border-left:0;background:#eee4d6;box-shadow:inset 3px 3px 6px #bfa99199,inset -3px -3px 6px #fffaf2}
+/* Монохром: чёрно-белый, прямые углы и тонкие рамки под стать графику */
+body[data-skin=mono]{--page:#f1f1ef;--panel:#ffffff;--solid:#ffffff;--line:#11111122;--text:#111111;--mut:#777777;--acc:#111111;--acc2:#111111;--on:#fff}
+body[data-skin=mono] :is(header,footer,nav,aside,#rbar,#msg,#wrap,dialog,#ptool){border-radius:6px;box-shadow:none;border:1px solid var(--line)}
+body[data-skin=mono] :is(button,select,input,textarea){border-radius:3px}
+body[data-skin=mono] header::before{content:"МОЙ ТЕРМИНАЛ";letter-spacing:4px;font-size:12px;color:#111;background:none}
+body[data-skin=mono] #tfs{background:none}body[data-skin=mono] #tfs button.on{background:none;color:#111;box-shadow:inset 0 -2px #111;border-radius:0}
+body[data-skin=mono] :is(#cfg,#reload,#replay,#shot,#full,#sync,#key,#sym,#add){border:1px solid var(--line)}
+body[data-skin=mono] :is(nav button.on,#scats button.on,#ok,#nok,#pok){box-shadow:none}
+body[data-skin=mono] footer input{border:0;border-bottom:1px solid #111;border-radius:0}
+body[data-skin=mono] aside div{border-radius:0;margin:0;border-bottom:1px solid var(--line);border-left:0}
+body[data-skin=mono] aside div.on{background:#111;color:#fff}
+body:is([data-skin=sage],[data-skin=latte],[data-skin=mono]) #msg{color:#8a5200}
+/* ---------- телефон ---------- */
+#more,#calcbtn{display:none}
+@media(max-width:700px),(max-height:500px) and (pointer:coarse){
+ body,body[data-skin]{padding:4px;padding-bottom:max(4px,env(safe-area-inset-bottom));gap:4px}
+ header{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;height:auto;min-height:0;gap:4px}body[data-skin] header{padding:5px 8px;gap:4px;border-radius:16px}
+ header::before{display:none!important}.sep{display:none}
+ #sym{order:1;flex:1;height:40px;font-size:16px}#add,#more{order:2;display:block;width:44px;height:40px}#add{display:block}
+ #tfs{order:3;flex:0 0 100%;display:flex;overflow-x:auto;scrollbar-width:none}#tfs::-webkit-scrollbar{display:none}#tfs button{flex:none;min-width:42px;height:36px}
+ header>:is(#mode,#cfg,#reload,#replay,#shot,#full,#sync,#key,#calcbtn,label){display:none;order:4;flex:1 0 30%;height:40px;font-size:13px}
+ body.menu header>:is(#mode,#cfg,#reload,#replay,#shot,#sync,#key,#calcbtn){display:block}body.menu header>label{display:flex;align-items:center;justify-content:center;gap:6px}
+ main{flex-direction:column;gap:4px}body[data-skin] main{gap:4px}#wrap{order:1}
+ nav{order:2;flex-direction:row;justify-content:flex-start;width:auto;overflow-x:auto;padding:4px;scrollbar-width:none}
+ nav button{width:44px;height:42px;flex:none}nav hr{width:0;height:26px;margin:0 2px;border:0;border-left:1px solid #8884}
+ aside{display:none}#legend{font-size:11px;line-height:1.5;right:64px}#legend b{font-size:12px}#legend span{margin-right:4px}
+ footer{display:none!important}body.calc:not(.tv) footer{display:flex!important;flex-wrap:wrap;overflow:visible;row-gap:6px}body.calc footer #calc{white-space:normal;flex:1 0 100%}
+ #rbar{flex-wrap:wrap;overflow:visible}#rbar button,#rbar select{height:38px}
+ input,select,textarea{font-size:16px!important}
+ dialog{width:94vw!important;max-height:86dvh;overflow:auto}
+ #ptool button{height:38px;padding:0 12px}
+}
+@media(max-height:500px) and (pointer:coarse){
+ header{flex-wrap:wrap!important}#sym{flex:0 0 130px;height:34px}#add,#more{height:34px;order:3}#tfs{order:2;flex:1 1 0;min-width:0}#tfs button{height:32px}
+ #msg{font-size:11px;padding:0 8px}
+ main{flex-direction:row}nav{order:0;flex-direction:column;overflow-x:hidden;overflow-y:auto;width:46px;padding:4px 0}nav button{width:36px;height:34px}nav hr{width:24px;height:0;border:0;border-top:1px solid #8884}
+ #rbar{flex-wrap:nowrap;overflow-x:auto}#rbar button,#rbar select{height:32px}
+ body.calc:not(.tv) footer{max-height:38dvh;overflow:auto}footer input{height:30px}
+}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
- <span id="tfs"></span><i class="sep"></i>
+ <span id="tfs"></span><i class="sep"></i><button id="more" title="Меню">⋯</button>
  <button id="mode"></button><button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
  <label><input type="checkbox" id="auto"> авто 20с</label>
- <button id="replay">⏮ Бэктест</button><button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="sync">⇅ Синхронизация</button><button id="key">API-ключ</button>
+ <button id="replay">⏮ Бэктест</button><button id="shot">📷 Снимок</button><button id="full">⛶</button><button id="sync">⇅ Синхронизация</button><button id="calcbtn">💰 Расчёт лота</button><button id="key">API-ключ</button>
 </header>
 <div id="msg"></div>
 <div id="rbar" hidden><b id="rtime"></b><button id="rplay">▶ Пуск</button><button id="rstep" title="Следующая свеча (→)">⏭ Свеча</button>
@@ -698,10 +758,19 @@ $("auto").checked=load("auto",true);$("auto").onchange=()=>{save("auto",$("auto"
 setInterval(tick,20000);
 function active(){lastActive=Date.now();if(idle){idle=false;$("msg").textContent="";tick()}}
 for(const ev of["pointermove","pointerdown","keydown","wheel","touchstart"])addEventListener(ev,active,{capture:true,passive:true});document.addEventListener("visibilitychange",tick);
+/* ---------- меню на телефоне ---------- */
+$("more").onclick=()=>document.body.classList.toggle("menu");
+$("calcbtn").onclick=()=>{document.body.classList.toggle("calc");document.body.classList.remove("menu")};
+document.querySelector("header").addEventListener("click",e=>{if(e.target.closest("#mode,#cfg,#reload,#replay,#shot,#sync,#key"))document.body.classList.remove("menu")});
+
 /* ---------- стили сайта ---------- */
-const SKINS={aurora:["Аврора",theme("#2ee6c8","#ff5c8a","#0f1124","#1b1e38"),"linear-gradient(135deg,#8b7bff,#2ee6c8)","#fff"],
- gold:["Чёрное золото",theme("#d4af37","#6f6a5f","#0c0b09","#1a1813"),"linear-gradient(135deg,#f1d37a,#a97c1f)","#171103"],
- pearl:["Перламутр",theme("#7c6cf0","#f0719b","#fffdfb","#f0ebf4"),"linear-gradient(135deg,#ffd3e4,#cfd9ff)","#2d2440"],
+const BW=THEMES["Чёрно-белая"];
+const SKINS={aurora:["Аврора",BW,"linear-gradient(135deg,#8b7bff,#2ee6c8)","#fff"],
+ gold:["Чёрное золото",BW,"linear-gradient(135deg,#f1d37a,#a97c1f)","#171103"],
+ pearl:["Перламутр",BW,"linear-gradient(135deg,#ffd3e4,#cfd9ff)","#2d2440"],
+ sage:["Шалфей",BW,"linear-gradient(135deg,#8aa57a,#5f7f57)","#fff"],
+ latte:["Латте",BW,"#e4d3bf","#4a3527"],
+ mono:["Монохром",BW,"#ffffff","#111111"],
  classic:["Как было",null,"#131722","#d1d4dc"]};
 function setSkin(k,paint){if(paint){if((document.body.dataset.skin||"classic")==="classic")save("oldcolors",colors);
   colors={...(SKINS[k][1]||load("oldcolors",DEF))};save("colors",colors);for(const x in DEF)$("c_"+x).value=colors[x];applyColors()}
@@ -710,6 +779,8 @@ function setSkin(k,paint){if(paint){if((document.body.dataset.skin||"classic")==
  for(const[k,[name,,bg,fg]]of Object.entries(SKINS)){const b=document.createElement("button");b.textContent=name;b.style.cssText=`background:${bg};color:${fg}`;b.onclick=()=>setSkin(k,true);box.append(b)}
  $("fields").prepend(h,box)}
 const skin=load("skin",null);if(skin&&SKINS[skin])setSkin(skin,false);else setSkin("aurora",true);
+// разово переводим уже включённый стиль на чёрно-белый график
+if(!load("bwchart",false)){const k=load("skin","aurora");if(k!=="classic"&&SKINS[k])setSkin(k,true);save("bwchart",true)}
 
 applyMode();applyColors();fillSymbols();setTool("cursor");open();frame();
 if(ghToken){syncState("… Синхронизация");sync()}
