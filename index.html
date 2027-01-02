@@ -235,6 +235,30 @@ aside div{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .srow{display:flex;align-items:center;border-bottom:1px solid #8884}#slist .srow>button:first-child{flex:1;border:0}#slist .srow>button.star{width:44px;flex:none;border:0;text-align:center;font-size:20px;padding:4px 0}
 @media(max-width:700px),(max-height:500px) and (pointer:coarse){#fav{order:2;width:44px;height:40px}}
 @media(max-height:500px) and (pointer:coarse){#fav{order:3;height:34px}}
+/* ===== как в TradingView: плоско, белые панели, серые разделители ===== */
+body[data-skin=tvs]{font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;--page:#e0e3eb;--panel:#fff;--solid:#fff;--line:#e0e3eb;--text:#131722;--mut:#787b86;--acc:#2962ff;--acc2:#2962ff;--on:#fff;padding:0;gap:4px}
+body[data-skin=tvs] :is(header,footer,nav,aside,#rbar,#msg){border:0;border-radius:4px;box-shadow:none;backdrop-filter:none}
+body[data-skin=tvs] main{gap:4px}body[data-skin=tvs] #wrap{border:0;border-radius:4px;box-shadow:none}
+body[data-skin=tvs] header{padding:3px 6px;gap:1px;min-height:38px}body[data-skin=tvs] header::before{display:none}
+body[data-skin=tvs] :is(button,select){border-radius:6px;transform:none;box-shadow:none;font-size:14px;color:var(--text)}
+body[data-skin=tvs] :is(button,select):hover{background:#f0f3fa}
+body[data-skin=tvs] header button{padding-left:6px;padding-right:6px}body[data-skin=tvs] #sym{border:0;font-weight:700}
+body[data-skin=tvs] #tfs{background:none;padding:0;gap:0}body[data-skin=tvs] #tfs button{padding-left:6px;padding-right:6px}
+body[data-skin=tvs] #tfs button.on{background:none;color:#2962ff;font-weight:700;box-shadow:none}
+body[data-skin=tvs] nav button.on{background:#f0f3fa;color:#2962ff;box-shadow:none}body[data-skin=tvs] nav button:hover{transform:none}
+body[data-skin=tvs] #mode{border:0;color:var(--text)}
+body[data-skin=tvs] aside{padding:8px 0}body[data-skin=tvs] aside h4{text-transform:none;letter-spacing:0;font-size:16px;color:var(--text);padding:0 12px 8px;margin:0;border-bottom:1px solid var(--line)}
+body[data-skin=tvs] aside div{border:0;border-radius:0;margin:0;padding:7px 12px;transform:none;font-weight:500}
+body[data-skin=tvs] aside div:hover{background:#f0f3fa}body[data-skin=tvs] aside div.on{background:#fff;box-shadow:inset 0 0 0 2px #131722;border-radius:4px;font-weight:700}
+body[data-skin=tvs] aside div.on i{color:#f5a623}
+body[data-skin=tvs] footer input{border:1px solid var(--line);border-radius:6px;width:96px}
+body[data-skin=tvs] dialog{border:0;border-radius:6px;box-shadow:0 2px 24px #0003;animation:none}body[data-skin=tvs] dialog::backdrop{backdrop-filter:none;background:#9598a166}
+body[data-skin=tvs] :is(dialog input,textarea,dialog select){border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text)}
+body[data-skin=tvs] :is(#ok,#nok,#pok){background:#131722;color:#fff;box-shadow:none}body[data-skin=tvs] :is(#nok,#pok):hover{background:#2a2e39}
+body[data-skin=tvs] #scats button.on{background:#f0f3fa;color:#131722;box-shadow:none}
+body[data-skin=tvs] #ptool{border-radius:6px;box-shadow:0 2px 8px #0002}
+body[data-skin=tvs] #msg{color:#8a5200}
+@media(max-width:700px){body[data-skin=tvs]{padding:0;gap:4px}}
 </style></head><body>
 <header>
  <select id="sym" title="Инструмент"></select><button id="fav">☆</button><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
@@ -869,7 +893,8 @@ document.querySelector("header").addEventListener("click",e=>{if(e.target.closes
 
 /* ---------- стили сайта ---------- */
 const BW=THEMES["Чёрно-белая"];
-const SKINS={aurora:["Аврора",BW,"linear-gradient(135deg,#8b7bff,#2ee6c8)","#fff"],
+const SKINS={tvs:["Как в TradingView",BW,"#ffffff","#131722"],
+ aurora:["Аврора",BW,"linear-gradient(135deg,#8b7bff,#2ee6c8)","#fff"],
  gold:["Чёрное золото",BW,"linear-gradient(135deg,#f1d37a,#a97c1f)","#171103"],
  pearl:["Перламутр",BW,"linear-gradient(135deg,#ffd3e4,#cfd9ff)","#2d2440"],
  sage:["Шалфей",BW,"linear-gradient(135deg,#8aa57a,#5f7f57)","#fff"],
@@ -891,6 +916,7 @@ function setSkin(k,paint){if(paint){if((document.body.dataset.skin||"classic")==
  $("fields").prepend(h,box)}
 if(!load("design2",false)){save("skin","keys");save("design2",true);save("bwchart",false)}
 if(!load("pal1",false)){save("skin","keys");save("pal1",true);save("bwchart",false)}
+if(!load("tvs1",false)){save("skin","tvs");save("tvs1",true);save("bwchart",false)}
 const skin=load("skin",null);if(skin&&SKINS[skin])setSkin(skin,false);else setSkin("aurora",true);
 // разово переводим уже включённый стиль на чёрно-белый график
 if(!load("bwchart",false)){const k=load("skin","aurora");if(k!=="classic"&&SKINS[k])setSkin(k,true);save("bwchart",true)}
