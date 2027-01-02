@@ -178,7 +178,7 @@ body:is([data-skin=sage],[data-skin=latte],[data-skin=mono]) #msg{color:#8a5200}
  <label>Фон под текстом<input type="checkbox" id="nbg"></label>
  <label>Цвет фона<input type="color" id="nbgc"></label>
  <div id="nline"><label>Цвет рисунка<input type="color" id="nlc"></label>
- <label>Толщина<select id="nlw"><option value="1">тонкая</option><option value="1.5">обычная</option><option value="2">средняя</option><option value="4">толстая</option><option value="7">маркер</option></select></label></div>
+ <label>Толщина<select id="nlw"><option value="1">тонкая</option><option value="1.5">чуть толще</option><option value="2">средняя</option><option value="4">толстая</option><option value="7">маркер</option></select></label></div>
  <div class="pfoot"><span style="margin-right:auto"></span><button id="ncancel">Отмена</button><button id="nok">Ок</button></div></dialog>
 <dialog id="pdlg"><div class="phead"><b id="ptitle">Позиция</b><button id="px" title="Отмена">✕</button></div>
  <div id="ptabs"><button data-tab="args">Аргументы</button><button data-tab="style">Стиль</button><button data-tab="vis">Видимость</button></div>
@@ -373,7 +373,7 @@ function seg(a,b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.st
 function label(t,x,y){ctx.fillStyle=light(colors.bg)?"#131722":"#d1d4dc";ctx.fillText(t,x,y)}
 // чернила по умолчанию: чёрные, а на тёмном фоне белые, чтобы их было видно
 const ink=()=>light(colors.bg)?"#000000":"#ffffff";
-function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q,col=it.style?.color||ink(),lw=it.style?.width||(it.type==="brush"?2:1.5);ctx.strokeStyle=col;ctx.lineWidth=it===sel?lw+1:lw;ctx.fillStyle=rgba(col,15);ctx.lineCap=ctx.lineJoin="round";
+function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q,col=it.style?.color||ink(),lw=it.style?.width||(it.type==="brush"?1.5:1);ctx.strokeStyle=col;ctx.lineWidth=it===sel?lw+.5:lw;ctx.fillStyle=rgba(col,15);ctx.lineCap=ctx.lineJoin="round";
  switch(it.type){
   case"trend":seg(a,b);break;
   case"line":{const dx=b.x-a.x,dy=b.y-a.y,k=1e4/(Math.hypot(dx,dy)||1);seg({x:a.x-dx*k,y:a.y-dy*k},{x:a.x+dx*k,y:a.y+dy*k});break}
@@ -646,7 +646,7 @@ function openNote(it,fresh=false){nit=it;nfresh=fresh;nsnap=structuredClone({not
  if(!it.note)it.note=newNote();
  const n=it.note,isText=it.type==="text";
  $("ntext").value=n.text;$("ncolor").value=n.color;$("nsize").value=n.size;$("nbold").checked=n.bold;$("nbg").checked=n.bg;$("nbgc").value=n.bgColor;
- $("nline").hidden=isText;$("nlc").value=it.style?.color||ink();$("nlw").value=it.style?.width||(it.type==="brush"?2:1.5);
+ $("nline").hidden=isText;$("nlc").value=it.style?.color||ink();$("nlw").value=it.style?.width||(it.type==="brush"?1.5:1);
  $("ndlg").showModal();$("ntext").focus()}
 function readNote(){Object.assign(nit.note,{text:$("ntext").value,color:$("ncolor").value,size:+$("nsize").value,bold:$("nbold").checked,bg:$("nbg").checked,bgColor:$("nbgc").value})}
 for(const id of["ntext","ncolor","nsize","nbold","nbg","nbgc"])$(id).oninput=readNote;
