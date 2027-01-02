@@ -190,19 +190,26 @@ body[data-skin=atlas] aside div.on{background:#1f3b31;color:#f1e3b8}
 body[data-skin=atlas] :is(dialog b,#pdlg h4){font-family:"Cormorant Garamond",serif;font-size:19px}
 
 /* 3. Клавиши: объёмные кнопки, которые проваливаются при нажатии */
-body[data-skin=keys]{font-family:Manrope,system-ui,sans-serif;--page:linear-gradient(145deg,#3a3f52,#1c1f2b);
- --panel:linear-gradient(180deg,#e9ecf4,#cfd4e2);--solid:#dfe3ee;--line:#ffffffaa;--text:#262a3b;--mut:#6d748c;--acc:#ff7a45;--acc2:#e2461b;--on:#fff}
-body[data-skin=keys] :is(header,footer,nav,aside,#rbar,#msg,dialog){border-radius:18px;border:1px solid #fff;box-shadow:inset 0 2px #fff,inset 0 -3px 6px #8b93ad66,0 5px 0 #8d94aa,0 16px 26px #0008}
-body[data-skin=keys] #wrap{border-radius:14px;border:8px solid #2a2e3d;box-shadow:inset 0 0 12px #0006,0 5px 0 #12141c,0 16px 26px #0008}
+body[data-skin=keys]{font-family:Manrope,system-ui,sans-serif;--page:linear-gradient(145deg,var(--bg1),var(--bg2));
+ --panel:linear-gradient(180deg,var(--p1),var(--p2));--solid:var(--p2);--line:#ffffffaa;--text:#262a3b;--mut:#6d748c;--acc:var(--a1);--acc2:var(--a2);--on:#fff}
+body[data-skin=keys] :is(header,footer,nav,aside,#rbar,#msg,dialog){border-radius:18px;border:1px solid var(--k1);box-shadow:inset 0 2px var(--k1),inset 0 -3px 6px #8b93ad66,0 5px 0 var(--edge),0 16px 26px #0008}
+body[data-skin=keys] #wrap{border-radius:14px;border:8px solid var(--lcd);box-shadow:inset 0 0 12px #0006,0 5px 0 #12141c,0 16px 26px #0008}
+body[data-skin=keys] :is(#sym,nav button,dialog button,header button,footer button,aside div:not(.on)){color:var(--text)}
 body[data-skin=keys] header::before{content:"● ТЕРМИНАЛ";font:800 13px Unbounded,sans-serif}
-body[data-skin=keys] :is(header,footer) button,body[data-skin=keys] :is(#sym,nav button,dialog button){border:0;border-radius:9px;background:linear-gradient(#fff,#e1e5f0);box-shadow:0 4px 0 #9aa1b8,0 6px 9px #3a3f5255,inset 0 1px #fff;font-weight:800;margin-bottom:4px}
-body[data-skin=keys] :is(header,footer,nav,dialog) button:active{transform:translateY(4px);box-shadow:0 0 0 #9aa1b8,inset 0 2px 5px #0003}
-body[data-skin=keys] #tfs{background:#b9bfd1;border-radius:12px;padding:4px 5px 2px;gap:4px;box-shadow:inset 0 3px 7px #0004}
-body[data-skin=keys] :is(#tfs button.on,nav button.on,#ok,#nok,#pok,#scats button.on,#mode){background:linear-gradient(#ff9a6b,#f25b25)!important;color:#fff!important;box-shadow:0 4px 0 #a83408,0 6px 10px #a8340866,inset 0 1px #ffc6a8!important}
-body[data-skin=keys] :is(footer input,dialog input:not([type=color],[type=checkbox]),textarea,dialog select){background:#2a2e3d!important;color:#8dffb0!important;border:0;border-radius:8px;box-shadow:inset 0 3px 8px #000a,0 1px #fff;font:600 15px ui-monospace,monospace}
-body[data-skin=keys] aside div{border-left:0;background:linear-gradient(#fff,#e1e5f0);box-shadow:0 3px 0 #9aa1b8;margin:0 0 7px;font-weight:800}
-body[data-skin=keys] aside div.on{background:linear-gradient(#ff9a6b,#f25b25);color:#fff;box-shadow:0 1px 0 #a83408,inset 0 2px 5px #0003;transform:translateY(2px)}
+body[data-skin=keys] :is(header,footer) button,body[data-skin=keys] :is(#sym,nav button,dialog button){border:0;border-radius:9px;background:linear-gradient(var(--k1),var(--k2));box-shadow:0 4px 0 var(--edge),0 6px 9px #3a3f5255,inset 0 1px #fff;font-weight:800;margin-bottom:4px}
+body[data-skin=keys] :is(header,footer,nav,dialog) button:active{transform:translateY(4px);box-shadow:0 0 0 var(--edge),inset 0 2px 5px #0003}
+body[data-skin=keys] #tfs{background:var(--well);border-radius:12px;padding:4px 5px 2px;gap:4px;box-shadow:inset 0 3px 7px #0004}
+body[data-skin=keys] :is(#tfs button.on,nav button.on,#ok,#nok,#pok,#scats button.on,#mode){background:linear-gradient(var(--a1),var(--a2))!important;color:#fff!important;box-shadow:0 4px 0 var(--aedge),0 6px 10px #0003,inset 0 1px #ffffff77!important}
+body[data-skin=keys] :is(footer input,dialog input:not([type=color],[type=checkbox]),textarea,dialog select){background:var(--lcd)!important;color:var(--ink)!important;border:0;border-radius:8px;box-shadow:inset 0 3px 8px #000a,0 1px #fff;font:600 15px ui-monospace,monospace}
+body[data-skin=keys] aside div{border-left:0;background:linear-gradient(var(--k1),var(--k2));box-shadow:0 3px 0 var(--edge);margin:0 0 7px;font-weight:800}
+body[data-skin=keys] aside div.on{background:linear-gradient(var(--a1),var(--a2));color:#fff;box-shadow:0 1px 0 var(--aedge),inset 0 2px 5px #0003;transform:translateY(2px)}
 
+/* палитры «Клавиш»: тут меняются цвета */
+body[data-skin=keys]{--p1:#efeafb;--p2:#d9d0f2;--bg1:#4b3f72;--bg2:#221c38;--k1:#fff;--k2:#e9e3fa;--edge:#a497cc;--well:#c3b7e6;--text:#2d2450;--mut:#6f6496;--a1:#9d7bff;--a2:#6a45e0;--aedge:#41269b;--lcd:#2b2247;--ink:#d9ccff}
+body[data-skin=keys][data-pal=mint]{--p1:#e6f6f0;--p2:#c6e6da;--bg1:#1f5c54;--bg2:#0d2b28;--k2:#dcf2ea;--edge:#85b9a9;--well:#a9d6c7;--text:#123c35;--mut:#4c7a70;--a1:#2fd0b0;--a2:#0e9c82;--aedge:#056353;--lcd:#103b35;--ink:#9fffe3}
+body[data-skin=keys][data-pal=rose]{--p1:#fbeef0;--p2:#f1d3da;--bg1:#8a4b62;--bg2:#3d2030;--k2:#f9e3e8;--edge:#cf98a8;--well:#e6bcc7;--text:#4d2433;--mut:#8f5f6f;--a1:#f27a9d;--a2:#d6446f;--aedge:#8f2444;--lcd:#42202e;--ink:#ffd0dc}
+body[data-skin=keys][data-pal=dark]{--p1:#343944;--p2:#252932;--bg1:#14161c;--bg2:#08090c;--k1:#4a505e;--k2:#363b47;--edge:#101217;--well:#181a21;--text:#eef1f8;--mut:#9aa2b5;--a1:#4fa8ff;--a2:#1f6fe0;--aedge:#0d3d87;--lcd:#0c0e12;--ink:#7fd0ff}
+body[data-skin=keys] #msg{color:var(--text)!important}
 /* 4. Плакат: толстые контуры, жёсткие тени, крупный гротеск */
 body[data-skin=poster]{font-family:Rubik,system-ui,sans-serif;--page:radial-gradient(#11111122 1.5px,transparent 2px) 0 0/18px 18px,#f4efe4;
  --panel:#fff;--solid:#fffdf6;--line:#111;--text:#111;--mut:#555;--acc:#ffd400;--acc2:#ffd400;--on:#111}
@@ -860,16 +867,20 @@ const SKINS={aurora:["Аврора",BW,"linear-gradient(135deg,#8b7bff,#2ee6c8)"
  mono:["Монохром",BW,"#ffffff","#111111"],
  cockpit:["Кокпит",BW,"linear-gradient(135deg,#0d1d27,#0b8fb3)","#d8f7ff"],
  atlas:["Атлас",BW,"linear-gradient(#f6efdd,#d9c48e)","#1f3b31"],
- keys:["Клавиши",BW,"linear-gradient(#ff9a6b,#f25b25)","#fff"],
+ keys:["Клавиши: лаванда",BW,"linear-gradient(#9d7bff,#6a45e0)","#fff"],
+ "keys-mint":["Клавиши: мята",BW,"linear-gradient(#2fd0b0,#0e9c82)","#fff"],
+ "keys-rose":["Клавиши: пудра",BW,"linear-gradient(#f27a9d,#d6446f)","#fff"],
+ "keys-dark":["Клавиши: графит",BW,"linear-gradient(#4a505e,#252932)","#7fd0ff"],
  poster:["Плакат",BW,"#ffd400","#111"],
  classic:["Как было",null,"#131722","#d1d4dc"]};
 function setSkin(k,paint){if(paint){if((document.body.dataset.skin||"classic")==="classic")save("oldcolors",colors);
   colors={...(SKINS[k][1]||load("oldcolors",DEF))};save("colors",colors);for(const x in DEF)$("c_"+x).value=colors[x];applyColors()}
- if(k==="classic")delete document.body.dataset.skin;else document.body.dataset.skin=k;save("skin",k)}
+ const[base,pal=""]=k.split("-");document.body.dataset.pal=pal;if(k==="classic")delete document.body.dataset.skin;else document.body.dataset.skin=base;save("skin",k)}
 {const box=document.createElement("div"),h=document.createElement("b");box.id="skins";h.textContent="Оформление сайта";
  for(const[k,[name,,bg,fg]]of Object.entries(SKINS)){const b=document.createElement("button");b.textContent=name;b.style.cssText=`background:${bg};color:${fg}`;b.onclick=()=>setSkin(k,true);box.append(b)}
  $("fields").prepend(h,box)}
 if(!load("design2",false)){save("skin","keys");save("design2",true);save("bwchart",false)}
+if(!load("pal1",false)){save("skin","keys");save("pal1",true);save("bwchart",false)}
 const skin=load("skin",null);if(skin&&SKINS[skin])setSkin(skin,false);else setSkin("aurora",true);
 // разово переводим уже включённый стиль на чёрно-белый график
 if(!load("bwchart",false)){const k=load("skin","aurora");if(k!=="classic"&&SKINS[k])setSkin(k,true);save("bwchart",true)}
