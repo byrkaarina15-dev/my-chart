@@ -858,7 +858,18 @@ function drawList(){const q=$("ssearch").value.trim().toUpperCase(),list=full_[c
 $("add").onclick=()=>{$("ssearch").value="";drawList();$("sdlg").showModal();loadCat(cat)};
 for(const[c,n]of CATS){const b=document.createElement("button");b.textContent=n;b.dataset.c=c;b.onclick=()=>{cat=c;drawList();loadCat(c)};$("scats").append(b)}
 $("ssearch").oninput=drawList;$("sclose").onclick=()=>$("sdlg").close();
-TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.classList.toggle("on",i===tf);b.onclick=()=>{pause();if(rp&&rp.picking)exitReplay();tf=i;save("tf",i);[...$("tfs").children].forEach((x,j)=>x.classList.toggle("on",j===i));draft=null;bars=[];series.setData([]);getData()};$("tfs").append(b," ")});
+TF.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.classList.toggle("on",i===tf);b.onclick=()=>switchTf(i);$("tfs").append(b," ")});
+function setTf(i){tf=i;save("tf",i);[...$("tfs").children].forEach((x,j)=>x.classList.toggle("on",j===i));draft=null;bars=[];series.setData([])}
+let goodTf=null;
+async function switchTf(i){
+ pause();if(rp&&rp.picking)exitReplay();
+ if(bars.length)goodTf=tf;
+ setTf(i);const id=reqId+1;await getData();
+ // в бэктесте на старую дату у мелких/крупных таймфреймов может не быть истории: не оставляем пустой график
+ if(id!==reqId||!rp||!rp.end||bars.length||goodTf===null||goodTf===i||/за минуту|Дневной лимит/.test($("msg").textContent))return;
+ const back=goodTf;setTf(back);const id2=reqId+1;await getData();
+ if(id2===reqId&&bars.length)$("msg").textContent="Для «"+TF[i][0]+"» нет истории на эту дату. Вернул «"+TF[back][0]+"».";
+}
 $("key").onclick=()=>{const k=prompt("Ключ с twelvedata.com (хранится только в этом браузере)",apiKey);if(k===null)return;apiKey=k.trim();save("apikey",apiKey);getData()};
 $("reload").onclick=()=>{pause();getData(false)};
 /* обновление последней цены раз в 20 с: один маленький запрос, только когда вкладка на экране */
