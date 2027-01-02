@@ -371,7 +371,9 @@ function calc(it){const[e,sl,tp]=it.pts.map(p=>p.p),[base,quote]=sym.split("/");
 const ctx=$("ov").getContext("2d");
 function seg(a,b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
 function label(t,x,y){ctx.fillStyle=light(colors.bg)?"#131722":"#d1d4dc";ctx.fillText(t,x,y)}
-function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q,col=it.style?.color||"#4c8dff",lw=it.style?.width||(it.type==="brush"?2:1.5);ctx.strokeStyle=col;ctx.lineWidth=it===sel?lw+1:lw;ctx.fillStyle=rgba(col,15);ctx.lineCap=ctx.lineJoin="round";
+// чернила по умолчанию: чёрные, а на тёмном фоне белые, чтобы их было видно
+const ink=()=>light(colors.bg)?"#000000":"#ffffff";
+function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}return}const q=it.pts.map(XY),[a,b,c]=q,col=it.style?.color||ink(),lw=it.style?.width||(it.type==="brush"?2:1.5);ctx.strokeStyle=col;ctx.lineWidth=it===sel?lw+1:lw;ctx.fillStyle=rgba(col,15);ctx.lineCap=ctx.lineJoin="round";
  switch(it.type){
   case"trend":seg(a,b);break;
   case"line":{const dx=b.x-a.x,dy=b.y-a.y,k=1e4/(Math.hypot(dx,dy)||1);seg({x:a.x-dx*k,y:a.y-dy*k},{x:a.x+dx*k,y:a.y+dy*k});break}
@@ -388,12 +390,12 @@ function paint(it){if(isPos(it)){if(!visible(it))return;paintPos(it);if(it===sel
    ctx.strokeStyle="#d1d4dc";seg(a,{x:q[3].x,y:a.y});label(`${it.type==="long"?"Лонг":"Шорт"}  R:R ${calc(it).rr.toFixed(2)}`, a.x+4,a.y-4);if(it.bt)label(STATE[it.bt.state],a.x+4,a.y+14);break}
  }
  paintNote(it,q);
- if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill()}}}
+ if(it===sel){ctx.fillStyle="#fff";for(const h of handles(it)){ctx.beginPath();ctx.arc(h.x,h.y,4,0,7);ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle="#2962ff";ctx.stroke()}}}
 let lastCalc="";
 function frame(){const cv=$("ov"),w=chart.timeScale().width(),h=$("wrap").clientHeight-chart.timeScale().height(),r=devicePixelRatio||1;
  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=w*r;cv.height=h*r;cv.style.width=w+"px";cv.style.height=h+"px"}
  ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,w,h);ctx.font="12px system-ui";
- if(bars.length){items.forEach(paint);if(draft){if(draft.type==="tri"&&draft.pts.length<3){ctx.strokeStyle="#4c8dff";seg(XY(draft.pts[0]),XY(draft.pts[1]))}else paint(draft)}}
+ if(bars.length){items.forEach(paint);if(draft){if(draft.type==="tri"&&draft.pts.length<3){ctx.strokeStyle=ink();seg(XY(draft.pts[0]),XY(draft.pts[1]))}else paint(draft)}}
  const pos=sel&&/long|short/.test(sel.type)?sel:[...items].reverse().find(i=>/long|short/.test(i.type));
  const text=pos&&bars.length?posText(pos):"Нарисуйте «Лонг» или «Шорт»";if(text!==lastCalc)$("calc").textContent=lastCalc=text;
  legend();placeTool();requestAnimationFrame(frame)}
@@ -644,7 +646,7 @@ function openNote(it,fresh=false){nit=it;nfresh=fresh;nsnap=structuredClone({not
  if(!it.note)it.note=newNote();
  const n=it.note,isText=it.type==="text";
  $("ntext").value=n.text;$("ncolor").value=n.color;$("nsize").value=n.size;$("nbold").checked=n.bold;$("nbg").checked=n.bg;$("nbgc").value=n.bgColor;
- $("nline").hidden=isText;$("nlc").value=it.style?.color||"#4c8dff";$("nlw").value=it.style?.width||(it.type==="brush"?2:1.5);
+ $("nline").hidden=isText;$("nlc").value=it.style?.color||ink();$("nlw").value=it.style?.width||(it.type==="brush"?2:1.5);
  $("ndlg").showModal();$("ntext").focus()}
 function readNote(){Object.assign(nit.note,{text:$("ntext").value,color:$("ncolor").value,size:+$("nsize").value,bold:$("nbold").checked,bg:$("nbg").checked,bgColor:$("nbgc").value})}
 for(const id of["ntext","ncolor","nsize","nbold","nbg","nbgc"])$(id).oninput=readNote;
