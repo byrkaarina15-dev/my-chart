@@ -230,9 +230,14 @@ body[data-skin=poster] aside div.on{background:#ffd400;font-weight:900}
 body:is([data-skin=keys],[data-skin=atlas],[data-skin=poster]) #msg{color:#8a4b00}
 body:is([data-skin=keys],[data-skin=atlas],[data-skin=poster],[data-skin=cockpit]) footer input{width:112px}
 @media(min-width:701px){body[data-skin=keys] nav{padding-top:4px;padding-bottom:4px;gap:0}body[data-skin=keys] nav button{flex:0 1 30px;min-height:20px;margin-bottom:3px;box-shadow:0 2px 0 #9aa1b8,inset 0 1px #fff}body[data-skin=keys] nav hr{margin:1px 0 3px}}
+#fav{font-size:20px;line-height:1}.yes{color:#f5a623!important}
+aside div{display:flex;justify-content:space-between;align-items:center;gap:6px}aside div i{font-style:normal;color:#f5a623;cursor:pointer;padding:0 2px}aside div.on i{color:#ffd34d}
+.srow{display:flex;align-items:center;border-bottom:1px solid #8884}#slist .srow>button:first-child{flex:1;border:0}#slist .srow>button.star{width:44px;flex:none;border:0;text-align:center;font-size:20px;padding:4px 0}
+@media(max-width:700px),(max-height:500px) and (pointer:coarse){#fav{order:2;width:44px;height:40px}}
+@media(max-height:500px) and (pointer:coarse){#fav{order:3;height:34px}}
 </style></head><body>
 <header>
- <select id="sym" title="Инструмент"></select><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
+ <select id="sym" title="Инструмент"></select><button id="fav">☆</button><button id="add" title="Добавить символ">⊕</button><i class="sep"></i>
  <span id="tfs"></span><i class="sep"></i><button id="more" title="Меню">⋯</button>
  <button id="mode"></button><button id="cfg">⚙ Настройки</button><button id="reload">⟳ Обновить</button>
  <label><input type="checkbox" id="auto"> авто 20с</label>
@@ -527,7 +532,10 @@ function legend(){const b=hover||bars.at(-1);let h=`<b>${sym.replace(/[<>&]/g,""
  if(b){const d=decimals(b.close),ch=b.close-b.open,col=ch<0?colors.down:colors.up;
   h+=[["O",b.open],["H",b.high],["L",b.low],["C",b.close]].map(([n,v])=>`<span>${n} <i style="color:${col};font-style:normal">${v.toFixed(d)}</i></span>`).join("")+`<span style="color:${col}">${ch>0?"+":""}${ch.toFixed(d)} (${(ch/b.open*100).toFixed(2)}%)</span>`}
  if(h!==lastLegend)$("legend").innerHTML=lastLegend=h}
-function watch(){$("watch").replaceChildren(...symbols.map(x=>{const d=document.createElement("div");d.textContent=x;d.className=x===sym?"on":"";d.onclick=()=>{$("sym").value=x;$("sym").onchange({target:$("sym")})};return d}))}
+function watch(){const on=symbols.includes(sym),f=$("fav");f.textContent=on?"★":"☆";f.classList.toggle("yes",on);f.title=on?"Убрать из избранного":"В избранное";
+ $("watch").replaceChildren(...symbols.map(x=>{const d=document.createElement("div"),n=document.createElement("span"),star=document.createElement("i");d.className=x===sym?"on":"";n.textContent=x;star.textContent="★";star.title="Убрать из избранного";
+  star.onclick=e=>{e.stopPropagation();toggleFav(x)};d.append(n,star);d.onclick=()=>{sym=x;save("sym",sym);fillSymbols();open()};return d}))}
+function toggleFav(x){symbols=symbols.includes(x)?symbols.filter(v=>v!==x):[...symbols,x];save("symbols",symbols);save("symt",Date.now());fillSymbols();syncSoon()}
 $("shot").onclick=()=>{const a=chart.takeScreenshot(),c=document.createElement("canvas");c.width=a.width;c.height=a.height;const g=c.getContext("2d");g.drawImage(a,0,0);const o=$("ov");g.drawImage(o,0,0,o.width,o.height,0,0,parseFloat(o.style.width)*a.width/$("chart").clientWidth,parseFloat(o.style.height)*a.height/$("chart").clientHeight);
  const l=document.createElement("a");l.download=sym.replace("/","")+" "+TF[tf][0]+".png";l.href=c.toDataURL();l.click()};
 $("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
@@ -774,14 +782,15 @@ async function sync(){if(!ghToken)return;if(syncing){again=true;return}if(busy()
     const have=new Set(R.items.map(clean)),all=[...R.items,...L.filter(i=>!have.has(clean(i)))],t=Date.now();put(all,t);remote.draw[n]={t,items:all};upload=true}
    else if(R&&R.t>lt)put(R.items,R.t);
    else if(L&&(L.length||R)&&(!R||lt>R.t)){const t=lt||Date.now();save("drawt:"+n,t);remote.draw[n]={t,items:L};upload=true}}
-  const all=[...new Set([...symbols,...remote.symbols])];
-  if(all.length!==symbols.length){symbols=all;save("symbols",symbols);fillSymbols()}
-  if(all.length!==remote.symbols.length){remote.symbols=all;upload=true}
+  const st=load("symt",0),rt=remote.symT||0;
+  if(!load("synced:*fav",false)&&remote.symbols.length){symbols=[...new Set([...remote.symbols,...symbols])];save("symbols",symbols);save("symt",Date.now());remote.symbols=symbols;remote.symT=load("symt",0);upload=true;fillSymbols()}
+  else if(rt>st){symbols=remote.symbols;save("symbols",symbols);save("symt",rt);fillSymbols()}
+  else if(st>rt||!remote.symbols.length){remote.symbols=symbols;remote.symT=st||Date.now();save("symt",remote.symT);upload=true}
   if(changedHere){items=[...load(storeKey(),[]),...items.filter(i=>i.bt)];sel=null}
   if(upload){const body={files:{[GFILE]:{content:JSON.stringify(remote)}}};
    if(gistId)await gh("/gists/"+gistId,{method:"PATCH",body:JSON.stringify(body)});
    else{gistId=(await gh("/gists",{method:"POST",body:JSON.stringify({...body,public:false,description:"Рисунки my-chart"})})).id;save("gistid",gistId)}}
-  for(const n of names)save("synced:"+n,true);
+  for(const n of names)save("synced:"+n,true);save("synced:*fav",true);
   syncState("✓ Синхронизация","Обновлено "+new Date().toLocaleTimeString("ru-RU"))
  }catch(e){syncState("⚠ Синхронизация",e.message);$("msg").textContent="Синхронизация: "+e.message}
  finally{syncing=false;if(again){again=false;syncSoon(500)}}}
@@ -791,8 +800,9 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncSoon(2
 setInterval(()=>{if(!document.hidden)sync()},60000);
 
 /* ---------- панель ---------- */
-function fillSymbols(){$("sym").replaceChildren(...symbols.map(s=>new Option(s,s)));$("sym").value=sym;watch()}
+function fillSymbols(){$("sym").replaceChildren(...(symbols.includes(sym)?symbols:[sym,...symbols]).map(s=>new Option(s,s)));$("sym").value=sym;watch()}
 function open(){exitReplay();watch();items=load(storeKey(),[]);sel=draft=null;$("cs").value=contract(sym);$("rate").value="";bars=[];series.setData([]);getData()}
+$("fav").onclick=()=>toggleFav(sym);
 $("sym").onchange=e=>{sym=e.target.value;save("sym",sym);open()};
 /* выбор котировки по категориям */
 const CATS=[["fx","Валюта"],["crypto","Крипта"],["metal","Металлы"],["index","Индексы"]];
@@ -811,14 +821,14 @@ async function loadCat(c){if(c!=="fx"&&c!=="crypto"||full_[c])return;
   const rank=x=>{const i=FIRST.indexOf(x[0]);return i<0?999:i};
   if(list.length){full_[c]=list.sort((a,b)=>rank(a)-rank(b)||a[0].localeCompare(b[0]));if($("sdlg").open&&cat===c)drawList()}
  }catch{}}
-function pick(s){if(cat==="crypto"){const base=s.split("/")[0];if(!CRYPTO.has(base)){CRYPTO.add(base);save("crypto",[...load("crypto",[]),base])}}
- if(!symbols.includes(s)){symbols.push(s);save("symbols",symbols);syncSoon()}
+const remember=s=>{const base=s.split("/")[0];if(!CRYPTO.has(base)){CRYPTO.add(base);save("crypto",[...load("crypto",[]),base])}};
+function pick(s){if(cat==="crypto")remember(s);
  sym=s;save("sym",sym);$("sdlg").close();fillSymbols();open()}
 function drawList(){const q=$("ssearch").value.trim().toUpperCase(),list=full_[cat]||FIXED[cat],found=list.filter(([s,n])=>!q||s.includes(q)||s.replace("/","").includes(q)||n.toUpperCase().includes(q));
  [...$("scats").children].forEach(b=>b.classList.toggle("on",b.dataset.c===cat));
- const row=(s,name,mark)=>{const b=document.createElement("button"),t=document.createElement("b"),n=document.createElement("span"),m=document.createElement("i");t.textContent=s;n.textContent=name;m.textContent=mark;b.append(t,n,m);b.onclick=()=>pick(s);return b};
- const rows=found.slice(0,200).map(([s,n])=>row(s,n,symbols.includes(s)?"✓":"+"));
- if(q&&!found.some(x=>x[0]===q))rows.push(row(q,"добавить как есть","+"));
+ const row=(s,name)=>{const w=document.createElement("div"),star=document.createElement("button"),on=symbols.includes(s);w.className="srow";star.className="star"+(on?" yes":"");star.textContent=on?"★":"☆";star.title=on?"Убрать из избранного":"В избранное";star.onclick=()=>{if(cat==="crypto")remember(s);toggleFav(s);drawList()};const b=document.createElement("button"),t=document.createElement("b"),n=document.createElement("span"),m=null;t.textContent=s;n.textContent=name;b.append(t,n);b.onclick=()=>pick(s);w.append(b,star);return w};
+ const rows=found.slice(0,200).map(([s,n])=>row(s,n));
+ if(q&&!found.some(x=>x[0]===q))rows.push(row(q,"открыть как есть"));
  $("slist").replaceChildren(...rows);
  $("snote").textContent=cat==="index"?"Сами индексы на бесплатном тарифе обычно недоступны, поэтому здесь фонды, повторяющие их. Цена фонда отличается от цены индекса.":cat==="metal"?"Кроме золота, металлы могут требовать платный тариф.":found.length>200?"Показаны первые 200 из "+found.length+". Уточните поиск.":""}
 $("add").onclick=()=>{$("ssearch").value="";drawList();$("sdlg").showModal();loadCat(cat)};
