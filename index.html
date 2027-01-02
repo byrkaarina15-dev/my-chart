@@ -296,7 +296,13 @@ function point(e){const r=$("ov").getBoundingClientRect(),x=e.clientX-r.left,y=e
 const storeKey=()=>"draw:"+sym;
 const clean=a=>JSON.stringify(a,(k,v)=>k==="_box"?undefined:v);
 // время изменения ставим только если рисунки правда поменялись, иначе простой клик перебил бы правки с другого устройства
+// история рисунков для отмены и повтора, отдельно по каждой котировке
+const histories={},hist=n=>histories[n]||=({undo:[],redo:[]});
+function travel(from,to){const h=hist(sym),state=h[from].pop();if(state===undefined)return;
+ h[to].push(clean(load(storeKey(),[])));const a=JSON.parse(state);save(storeKey(),a);save("drawt:"+sym,Date.now());
+ items=[...a,...items.filter(i=>i.bt)];sel=draft=null;syncSoon()}
 function persist(){const now=items.filter(i=>!i.bt);if(clean(now)===clean(load(storeKey(),[])))return;
+ hist(sym).undo.push(clean(load(storeKey(),[])));hist(sym).redo=[];if(hist(sym).undo.length>100)hist(sym).undo.shift();
  save(storeKey(),JSON.parse(clean(now)));save("drawt:"+sym,Date.now());syncSoon()}
 function setTool(t){tool=t;draft=null;sel=null;$("ov").classList.toggle("draw",t!=="cursor");$("tools").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
 const ICON={text:"M5 5h14M12 5v15M9 20h6",cursor:"M12 3v7M12 14v7M3 12h7M14 12h7",trend:"M5 19L19 5M3 21a2 2 0 102-2M19 5a2 2 0 102-2",line:"M2 17L22 7M8 14h.01M16 10h.01",hline:"M2 12h20M12 12h.01",brush:"M19 3a2 2 0 012 2l-8 10-4-4zM9 12c-3 0-4 2-4 4s0 3-2 5c6 1 10-2 10-5z",rect:"M4 6h16v12H4z",ellipse:"M3 12a9 7 0 1018 0a9 7 0 10-18 0",tri:"M12 4l9 16H3z",fib:"M3 4h18M3 9h18M3 14h18M3 20h18",ruler:"M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2",long:"M3 4h18v16H3zM3 13h18M12 11V6M9 8l3-3 3 3",short:"M3 4h18v16H3zM3 11h18M12 13v5M9 16l3 3 3-3",del:"M9 6h11v12H9l-6-6zM12 9l5 6M17 9l-5 6",clear:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"};
@@ -353,6 +359,13 @@ addEventListener("pointermove",e=>{if(!drag)return;const c=point(e),isPos=sel.ty
  else{const{a,k}=axis(),dl=(c.x-drag.m.x)/k,dp=c.p-drag.m.p;sel.pts=drag.orig.map((p,i)=>({t:toTime(drag.l[i]+dl),p:p.p+dp}))}});
 addEventListener("pointerup",()=>{if(drag){drag=null;lock(false);persist()}});
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(document.querySelector("dialog[open]"))return;
+ // по e.code, чтобы работало и на русской раскладке
+ if((e.metaKey||e.ctrlKey)&&(e.code==="KeyZ"||e.code==="KeyY")){e.preventDefault();if(drag)return;
+  if(draft){draft=null;return}
+  e.code==="KeyY"||e.shiftKey?travel("redo","undo"):travel("undo","redo");return}
+ const hot={KeyT:"trend",KeyH:"hline",KeyB:"brush",KeyR:"rect",KeyF:"fib",KeyL:"long",KeyS:"short"}[e.code];
+ if(e.altKey&&!e.metaKey&&!e.ctrlKey&&hot){e.preventDefault();setTool(hot);return}
  if(e.key==="Escape")setTool("cursor");
  if((e.key==="Delete"||e.key==="Backspace")&&sel){items=items.filter(i=>i!==sel);sel=null;persist()}});
 
@@ -677,7 +690,7 @@ async function sync(){if(!ghToken)return;if(syncing){again=true;return}if(busy()
   let upload=!gistId,changedHere=false;
   const names=new Set([...Object.keys(remote.draw),...Object.keys(localStorage).filter(k=>k.startsWith("draw:")).map(k=>k.slice(5))]);
   for(const n of names){const lt=load("drawt:"+n,0),L=load("draw:"+n,null),R=remote.draw[n];
-   const put=(a,t)=>{save("draw:"+n,a);save("drawt:"+n,t);if(n===sym)changedHere=true};
+   const put=(a,t)=>{delete histories[n];save("draw:"+n,a);save("drawt:"+n,t);if(n===sym)changedHere=true};
    if(R&&!load("synced:"+n,false)&&L?.length){ // первое подключение устройства: объединяем, ничего не теряем
     const have=new Set(R.items.map(clean)),all=[...R.items,...L.filter(i=>!have.has(clean(i)))],t=Date.now();put(all,t);remote.draw[n]={t,items:all};upload=true}
    else if(R&&R.t>lt)put(R.items,R.t);
